@@ -23,6 +23,7 @@
   }
 </script>
 <script src="weather-icons.js"></script>
+<script src="worldmap.js"></script>
 <style>
   /* Written for Safari 12 (iOS 12): no flex `gap`, no :is(), no aspect-ratio. */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -140,16 +141,25 @@
   @-webkit-keyframes livePulse { 50% { opacity: .3; } }
   @keyframes livePulse { 50% { opacity: .3; } }
 
-  /* rotating photos */
-  .photo-card { padding: 0; background: #0b0e13; }
-  .photo-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block;
-    opacity: 0; -webkit-transition: opacity 1.2s; transition: opacity 1.2s; }
-  .photo-card img.show { opacity: 1; }
-  .photo-card:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; pointer-events: none;
-    background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,.55)); background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55)); }
-  #photoBy { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 1; font-size: 11px; letter-spacing: .04em;
-    color: rgba(255,255,255,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #photoMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
+  /* ISS tracker */
+  .iss-card { display: flex; flex-direction: column; padding: 10px 14px 8px;
+    background: #171c24; background-image: radial-gradient(circle at 100% 0%, rgba(130,115,255,.16), transparent 60%); }
+  .iss-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+  .iss-title { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; text-transform: uppercase; }
+  .iss-live { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #e8ecf1; }
+  .iss-live:before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 4px; background: #ff4d5e;
+    margin-right: 5px; vertical-align: 1px; -webkit-animation: livePulse 2s infinite; animation: livePulse 2s infinite; }
+  .iss-live.off { color: #8a96a8; }
+  .iss-live.off:before { background: #5d6878; -webkit-animation: none; animation: none; }
+  #issOver { font-size: 15px; font-weight: 300; margin-top: 2px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .iss-map { flex: 1; min-height: 0; position: relative; margin: 4px 0; }
+  #issMap { position: absolute; top: 0; left: 0; }
+  .iss-stats { display: flex; flex: none; border-top: 1px solid rgba(255,255,255,.07); padding-top: 5px; }
+  .iss-stats div { flex: 1; text-align: center; min-width: 0; }
+  .iss-stats div + div { border-left: 1px solid rgba(255,255,255,.07); }
+  .iss-stats b { display: block; font-size: 13px; font-weight: 600; color: #e8ecf1; white-space: nowrap; }
+  .iss-stats span { display: block; font-size: 9px; letter-spacing: .1em; color: #8a96a8; text-transform: uppercase; }
 
   /* focus timer: tap the ring to start / pause */
   .timer-card { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px;
@@ -306,10 +316,16 @@
       <span id="city">…</span>
       <div id="wx" class="muted" style="flex:1;display:flex;flex-direction:column">Loading…</div>
     </div>
-    <div class="card photo-card" id="wPhoto">
-      <div id="photoMsg">Loading photo…</div>
-      <img id="photoA" alt=""><img id="photoB" alt="">
-      <div id="photoBy"></div>
+    <div class="card iss-card" id="wIss">
+      <div class="iss-head"><span class="iss-title">ISS · Space station</span><span class="iss-live" id="issLive">LIVE</span></div>
+      <div id="issOver">Finding the station…</div>
+      <div class="iss-map" id="issBox"><canvas id="issMap"></canvas></div>
+      <div class="iss-stats">
+        <div><b id="issSpeed">–</b><span>km/h</span></div>
+        <div><b id="issAlt">–</b><span>km high</span></div>
+        <div><b id="issPos">–</b><span>lat · lon</span></div>
+        <div><b id="issSun">–</b><span>now in</span></div>
+      </div>
     </div>
     <div class="card scene-card wide" id="wScene">
       <img id="sceneImg" alt="">
@@ -360,10 +376,9 @@
     <div class="set-row"><span>Add a zone</span><select id="zoneAdd"></select></div>
     <div class="set-row"><span>Hours shown</span><span><select id="stripFrom"></select> <span class="muted">to</span> <select id="stripTo"></select></span></div>
   </div>
-  <div class="set-title">Scene &amp; photos</div>
+  <div class="set-title">Scene</div>
   <div class="set-sec">
     <div class="set-row"><span>Scene</span><select id="setScene"></select></div>
-    <div class="set-row"><span>New photo every</span><select id="setPhotoEvery"></select></div>
   </div>
   <div class="set-title">Night mode</div>
   <div class="set-sec">
@@ -386,11 +401,11 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, photos: true, scene: true, timer: true, todos: false, world: true, quote: true },
+    widgets: { clock: true, weather: true, iss: true, scene: true, timer: true, todos: false, world: true, quote: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3,
-    scene: "rotate", photo_mins: 5,
+    scene: "rotate",
     night_enabled: true, night_start: 23, night_end: 7
   };
   function loadSettings() {
@@ -398,6 +413,10 @@
     if (s.widgets && s.widgets.hasOwnProperty("pet")) {      // the pixel pet became the photo card
       if (!s.widgets.hasOwnProperty("photos")) s.widgets.photos = s.widgets.pet;
       delete s.widgets.pet;
+    }
+    if (s.widgets && s.widgets.hasOwnProperty("photos")) {   // the photo card became the ISS tracker
+      if (!s.widgets.hasOwnProperty("iss")) s.widgets.iss = s.widgets.photos;
+      delete s.widgets.photos;
     }
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
@@ -517,7 +536,7 @@
   // Top-row cards get bigger type when hidden widgets make the row tall.
   var wasTall = null;
   function sizeCards() {
-    var h = Math.max($("wClock").offsetHeight, $("wWeather").offsetHeight), tall = h > 215 && $("wClock").offsetWidth > 300;
+    var h = Math.max($("wClock").offsetHeight, $("wWeather").offsetHeight), tall = h >= 250 && $("wClock").offsetWidth > 300;   // the big layout needs ~250px
     if (tall === wasTall) return;
     wasTall = tall;
     var ids = ["wClock", "wWeather"];
@@ -654,56 +673,165 @@
     drawScene();
   });
 
-  /* ---------- rotating photos (Lorem Picsum: free Unsplash photos, no key) ---------- */
-  var photoList = store("photoList"), photoShown = store("photoLast"), photoFront = "photoA", photoAt = 0, photoBusy = false;
-  function showPhoto(src, by) {
-    var back = photoFront === "photoA" ? "photoB" : "photoA";
-    $(back).src = src; $(back).className = "show"; $(photoFront).className = "";
-    photoFront = back;
-    $("photoBy").textContent = by ? "📷 " + by : "";
-    $("photoMsg").style.display = "none";
+  /* ---------- ISS tracker (wheretheiss.at, no key) ---------- */
+  var ISS_API = "https://api.wheretheiss.at/v1/satellites/25544";
+  var COUNTRY = {};
+  (function () {
+    var list = "AD Andorra|AE UAE|AF Afghanistan|AG Antigua|AL Albania|AM Armenia|AO Angola|AQ Antarctica|AR Argentina|AT Austria|AU Australia|AZ Azerbaijan|BA Bosnia|BD Bangladesh|BE Belgium|BF Burkina Faso|BG Bulgaria|BH Bahrain|BI Burundi|BJ Benin|BN Brunei|BO Bolivia|BR Brazil|BS Bahamas|BT Bhutan|BW Botswana|BY Belarus|BZ Belize|CA Canada|CD DR Congo|CF Central African Rep.|CG Congo|CH Switzerland|CI Côte d\'Ivoire|CL Chile|CM Cameroon|CN China|CO Colombia|CR Costa Rica|CU Cuba|CV Cape Verde|CY Cyprus|CZ Czechia|DE Germany|DJ Djibouti|DK Denmark|DM Dominica|DO Dominican Rep.|DZ Algeria|EC Ecuador|EE Estonia|EG Egypt|EH Western Sahara|ER Eritrea|ES Spain|ET Ethiopia|FI Finland|FJ Fiji|FK Falkland Islands|FM Micronesia|FR France|GA Gabon|GB United Kingdom|GD Grenada|GE Georgia|GF French Guiana|GH Ghana|GL Greenland|GM Gambia|GN Guinea|GQ Equatorial Guinea|GR Greece|GT Guatemala|GW Guinea-Bissau|GY Guyana|HN Honduras|HR Croatia|HT Haiti|HU Hungary|ID Indonesia|IE Ireland|IL Israel|IN India|IQ Iraq|IR Iran|IS Iceland|IT Italy|JM Jamaica|JO Jordan|JP Japan|KE Kenya|KG Kyrgyzstan|KH Cambodia|KI Kiribati|KM Comoros|KP North Korea|KR South Korea|KW Kuwait|KZ Kazakhstan|LA Laos|LB Lebanon|LK Sri Lanka|LR Liberia|LS Lesotho|LT Lithuania|LU Luxembourg|LV Latvia|LY Libya|MA Morocco|MD Moldova|ME Montenegro|MG Madagascar|MH Marshall Islands|MK North Macedonia|ML Mali|MM Myanmar|MN Mongolia|MR Mauritania|MT Malta|MU Mauritius|MV Maldives|MW Malawi|MX Mexico|MY Malaysia|MZ Mozambique|NA Namibia|NC New Caledonia|NE Niger|NG Nigeria|NI Nicaragua|NL Netherlands|NO Norway|NP Nepal|NR Nauru|NZ New Zealand|OM Oman|PA Panama|PE Peru|PF French Polynesia|PG Papua New Guinea|PH Philippines|PK Pakistan|PL Poland|PR Puerto Rico|PS Palestine|PT Portugal|PW Palau|PY Paraguay|QA Qatar|RO Romania|RS Serbia|RU Russia|RW Rwanda|SA Saudi Arabia|SB Solomon Islands|SC Seychelles|SD Sudan|SE Sweden|SG Singapore|SI Slovenia|SK Slovakia|SL Sierra Leone|SN Senegal|SO Somalia|SR Suriname|SS South Sudan|ST São Tomé|SV El Salvador|SY Syria|SZ Eswatini|TD Chad|TF French Southern Lands|TG Togo|TH Thailand|TJ Tajikistan|TL Timor-Leste|TM Turkmenistan|TN Tunisia|TO Tonga|TR Türkiye|TT Trinidad & Tobago|TV Tuvalu|TW Taiwan|TZ Tanzania|UA Ukraine|UG Uganda|US United States|UY Uruguay|UZ Uzbekistan|VE Venezuela|VN Vietnam|VU Vanuatu|WS Samoa|XK Kosovo|YE Yemen|ZA South Africa|ZM Zambia|ZW Zimbabwe".split("|");
+    for (var i = 0; i < list.length; i++) COUNTRY[list[i].slice(0, 2)] = list[i].slice(3);
+  })();
+  var LAND = (function () {   // unpack the dot-grid land mask from worldmap.js
+    var m = window.WORLD_MAP, rows = [];
+    if (!m) return null;
+    for (var r = 0; r < m.rows.length; r++) {
+      var hex = m.rows[r], bits = "";
+      for (var i = 0; i < hex.length; i++) bits += ("000" + parseInt(hex.charAt(i), 16).toString(2)).slice(-4);
+      rows.push(bits.slice(bits.length - m.cols));
+    }
+    return { step: m.step, top: m.top, cols: m.cols, rows: rows };
+  })();
+  var iss = store("issLast"), issTrack = store("issTrack") || [], issFixAt = 0, issWhere = iss && iss.where || "", issWhereAt = 0;
+  var issTrackAt = 0, issBusy = false;
+  function oceanName(lat, lon) {
+    if (lat <= -55) return "the Southern Ocean";
+    if (lat >= 66) return "the Arctic Ocean";
+    if (lon >= 20 && lon <= 147 && lat < 25 && !(lon > 100 && lat > -10)) return "the Indian Ocean";
+    if ((lon >= -70 && lon < 20) || (lat > 8 && lon >= -98 && lon < -70)) return "the Atlantic Ocean";
+    return "the Pacific Ocean";
   }
-  function getPhotoList(cb) {
-    // A list of ~100 landscape photos, refreshed once a day.
-    if (photoList && photoList.items && photoList.items.length && Date.now() - photoList.at < 86400000) return cb(photoList.items);
-    var page = 1 + Math.floor(Math.random() * 10);
-    getJSON("https://picsum.photos/v2/list?limit=100&page=" + page, function (d) {
-      if (d && d.length) {
-        var items = [];
-        for (var i = 0; i < d.length; i++) if (d[i].width >= d[i].height) items.push([d[i].id, d[i].author]);
-        photoList = { at: Date.now(), items: items }; store("photoList", photoList);
+  function issNow() {   // live fix if fresh, else estimated from the saved orbit path
+    if (iss && Date.now() - issFixAt < 15000) return iss;
+    var t = Date.now() / 1000;
+    for (var i = 1; i < issTrack.length; i++) {
+      var a = issTrack[i - 1], b = issTrack[i];
+      if (t >= a.t && t <= b.t) {
+        var f = (t - a.t) / (b.t - a.t), dl = b.lon - a.lon;
+        if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
+        var lon = a.lon + dl * f; if (lon > 180) lon -= 360; if (lon < -180) lon += 360;
+        return { lat: a.lat + (b.lat - a.lat) * f, lon: lon, alt: a.alt, vel: a.vel, sun: a.sun, slat: a.slat, slon: a.slon, est: true };
       }
-      cb(photoList && photoList.items);
+    }
+    return null;
+  }
+  function issFetch() {
+    if (issBusy || !on("iss")) return;
+    issBusy = true;
+    getJSON(ISS_API, function (d) {
+      issBusy = false;
+      if (!d || d.latitude == null) { drawIss(); return; }
+      iss = { lat: d.latitude, lon: d.longitude, alt: d.altitude, vel: d.velocity, sun: d.visibility, slat: d.solar_lat, slon: d.solar_lon, where: issWhere };
+      issFixAt = Date.now();
+      drawIss();
+      if (Date.now() - issWhereAt > 30000) {   // which country / ocean it's over
+        issWhereAt = Date.now();
+        var lat = d.latitude, lon = d.longitude;
+        getJSON("https://api.wheretheiss.at/v1/coordinates/" + lat.toFixed(3) + "," + lon.toFixed(3), function (c) {
+          if (!c) return;
+          issWhere = c.country_code && c.country_code !== "??" ? (COUNTRY[c.country_code] || c.country_code) : oceanName(lat, lon);
+          iss.where = issWhere; store("issLast", iss); drawIss();
+        });
+      }
+      if (Date.now() - issTrackAt > 10 * 60000) issFetchTrack();
     });
   }
-  function nextPhoto() {
-    if (photoBusy || !on("photos")) return;
-    photoBusy = true; photoAt = Date.now();
-    getPhotoList(function (items) {
-      if (!items || !items.length) { photoBusy = false; if (!photoShown) $("photoMsg").textContent = "Photos need internet"; return; }
-      var it = items[Math.floor(Math.random() * items.length)], card = $("wPhoto");
-      var r = Math.min(window.devicePixelRatio || 1, 2);
-      var w = Math.min(1200, Math.round(card.offsetWidth * r)), h = Math.min(1200, Math.round(card.offsetHeight * r));
-      var img = new Image();
-      img.crossOrigin = "anonymous";      // lets us keep a copy for offline use
-      img.onload = function () {
-        photoBusy = false;
-        var data = null;
-        try {
-          var c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
-          c.getContext("2d").drawImage(img, 0, 0);
-          data = c.toDataURL("image/jpeg", 0.8);
-        } catch (e) {}
-        showPhoto(data || img.src, it[1]);
-        if (data) { photoShown = { src: data, by: it[1] }; try { localStorage.setItem("photoLast", JSON.stringify(photoShown)); } catch (e) {} }
-      };
-      img.onerror = function () { photoBusy = false; if (!photoShown) $("photoMsg").textContent = "Photos need internet"; };
-      img.src = "https://picsum.photos/id/" + it[0] + "/" + Math.max(w, 200) + "/" + Math.max(h, 200) + ".jpg";
-    });
+  function issFetchTrack() {   // orbit path: 45 min back to 50 min ahead, every 5 min
+    issTrackAt = Date.now();
+    var now = Math.floor(Date.now() / 1000), a = [], b = [];
+    for (var k = -9; k <= 10; k++) (k < 1 ? a : b).push(now + k * 300);
+    var got = [], left = 2;
+    function done(d) {
+      if (d && d.length) for (var i = 0; i < d.length; i++)
+        got.push({ t: d[i].timestamp, lat: d[i].latitude, lon: d[i].longitude, alt: d[i].altitude, vel: d[i].velocity,
+          sun: d[i].visibility, slat: d[i].solar_lat, slon: d[i].solar_lon });
+      if (--left) return;
+      if (got.length < 10) return;
+      got.sort(function (x, y) { return x.t - y.t; });
+      issTrack = got; store("issTrack", got); drawIss();
+    }
+    getJSON(ISS_API + "/positions?units=kilometers&timestamps=" + a.join(","), done);
+    setTimeout(function () { getJSON(ISS_API + "/positions?units=kilometers&timestamps=" + b.join(","), done); }, 1200);
   }
-  function photoTick() { if (on("photos") && Date.now() - photoAt >= (state.photo_mins || 5) * 60000) nextPhoto(); }
-  $("wPhoto").addEventListener("click", nextPhoto);   // tap for another photo
-  if (photoShown && photoShown.src) showPhoto(photoShown.src, photoShown.by);
+  var issBg = null, issBgKey = "";
+  function drawIssDots(w, h, r, p) {   // land brighter on the day side, ocean faint
+    var c = document.createElement("canvas"); c.width = Math.round(w * r); c.height = Math.round(h * r);
+    var g = c.getContext("2d"), cell = w / LAND.cols, rad = Math.max(0.8, cell * 0.36), D = Math.PI / 180;
+    g.setTransform(r, 0, 0, r, 0, 0);
+    var top = LAND.top, step = LAND.step, sun = p && p.slat != null;
+    var sl = sun ? p.slat * D : 0, so = sun ? (p.slon > 180 ? p.slon - 360 : p.slon) : 0;
+    for (var y = 0; y < LAND.rows.length; y++) {
+      var lat = top - step / 2 - y * step, row = LAND.rows[y];
+      for (var x = 0; x < LAND.cols; x++) {
+        var lon = -180 + step / 2 + x * step, land = row.charAt(x) === "1", lit = 1;
+        if (sun) {
+          var e = Math.sin(lat * D) * Math.sin(sl) + Math.cos(lat * D) * Math.cos(sl) * Math.cos((lon - so) * D);
+          lit = e > 0.08 ? 1 : e < -0.08 ? 0 : (e + 0.08) / 0.16;
+        }
+        g.fillStyle = land ? (lit > 0.5 ? "rgba(150,175,215," + (0.45 + lit * 0.35) + ")" : "rgba(95,110,145," + (0.35 + lit * 0.3) + ")")
+                           : "rgba(120,140,180," + (0.07 + lit * 0.06) + ")";
+        g.beginPath(); g.arc((x + 0.5) * cell, (y + 0.5) * cell, land ? rad : rad * 0.7, 0, 6.2832); g.fill();
+      }
+    }
+    return c;
+  }
+  function setText(id, t) { var el = $(id); t = String(t); if (el.textContent !== t) el.textContent = t; }
+  function drawIss() {
+    if (!on("iss")) return;
+    var box = $("issBox"), cv = $("issMap"), bw = box.offsetWidth, bh = box.offsetHeight;
+    if (!bw || !bh || !LAND) return;
+    var aspect = LAND.cols / LAND.rows.length, w = Math.min(bw, bh * aspect), h = w / aspect;
+    var r = window.devicePixelRatio || 1;
+    if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) {
+      cv.width = Math.round(w * r); cv.height = Math.round(h * r);
+      cv.style.width = w + "px"; cv.style.height = h + "px";
+      cv.style.left = (bw - w) / 2 + "px"; cv.style.top = (bh - h) / 2 + "px";
+    }
+    var g = cv.getContext("2d"), p = issNow(), top = LAND.top, step = LAND.step;
+    function px(lon) { return (lon + 180) / 360 * w; }
+    function py(lat) { return (top - lat) / (LAND.rows.length * step) * h; }
+    // The dot map only changes as the day/night line moves, so redraw it rarely.
+    var key = cv.width + "x" + cv.height + ":" + (p && p.slat != null ? Math.round(p.slon) + "," + Math.round(p.slat) : "-");
+    if (key !== issBgKey) { issBgKey = key; issBg = drawIssDots(w, h, r, p); }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(issBg, 0, 0);
+    g.setTransform(r, 0, 0, r, 0, 0);
+    // orbit path: past solid, future dashed
+    if (issTrack.length > 1) {
+      var nowT = Date.now() / 1000;
+      g.lineWidth = 1.5; g.lineCap = "round";
+      for (var i = 1; i < issTrack.length; i++) {
+        var a = issTrack[i - 1], b = issTrack[i];
+        if (Math.abs(b.lon - a.lon) > 180) continue;      // wraps around the map edge
+        var future = a.t >= nowT;
+        g.strokeStyle = future ? "rgba(214,184,255,.55)" : "rgba(127,182,255,.35)";
+        if (g.setLineDash) g.setLineDash(future ? [3, 4] : []);
+        g.beginPath(); g.moveTo(px(a.lon), py(a.lat)); g.lineTo(px(b.lon), py(b.lat)); g.stroke();
+      }
+      if (g.setLineDash) g.setLineDash([]);
+    }
+    // the station
+    var live = p && !p.est;
+    if (p) {
+      var sx = px(p.lon), sy = py(p.lat), pulse = (Date.now() % 2000) / 2000;
+      var grd = g.createRadialGradient(sx, sy, 0, sx, sy, 14);
+      grd.addColorStop(0, "rgba(255,255,255,.55)"); grd.addColorStop(1, "rgba(178,107,255,0)");
+      g.fillStyle = grd; g.beginPath(); g.arc(sx, sy, 14, 0, 6.2832); g.fill();
+      g.strokeStyle = "rgba(255,255,255," + (0.7 * (1 - pulse)) + ")"; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(sx, sy, 4 + pulse * 10, 0, 6.2832); g.stroke();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(sx, sy, 3.5, 0, 6.2832); g.fill();
+      setText("issOver", (p.est ? "Probably over " : "Over ") + (live && issWhere ? issWhere : oceanName(p.lat, p.lon)));
+      setText("issSpeed", Math.round(p.vel).toLocaleString("en-US"));
+      setText("issAlt", Math.round(p.alt));
+      setText("issPos", Math.abs(p.lat).toFixed(0) + "°" + (p.lat >= 0 ? "N" : "S") + " " + Math.abs(p.lon).toFixed(0) + "°" + (p.lon >= 0 ? "E" : "W"));
+      setText("issSun", p.sun === "eclipsed" ? "Night" : "Daylight");
+    } else {
+      setText("issOver", "Needs internet");
+    }
+    var lc = "iss-live" + (live ? "" : " off");
+    if ($("issLive").className !== lc) $("issLive").className = lc;
+    setText("issLive", live ? "LIVE" : "OFFLINE");
+  }
+  window.addEventListener("resize", drawIss);
 
   /* ---------- focus timer (kept in localStorage, so page reloads don't reset it) ---------- */
   var MODES = { focus: { mins: 25, label: "FOCUS", grad: "url(#gFocus)" }, brk: { mins: 5, label: "BREAK", grad: "url(#gBreak)" } };
@@ -891,12 +1019,12 @@
     el.className = el.className.replace(/\s*\bhide\b/g, "") + (vis ? "" : " hide");
   }
   function applyWidgets() {
-    show("wClock", on("clock")); show("wWeather", on("weather")); show("wPhoto", on("photos"));
+    show("wClock", on("clock")); show("wWeather", on("weather")); show("wIss", on("iss"));
     show("wScene", on("scene")); show("wTimer", on("timer"));
     show("wTodos", on("todos")); show("wWorld", on("world")); show("wQuote", on("quote"));
     show("bottomRow", on("world") || on("quote"));
     $("bottomRow").className = "bottom" + (on("world") && on("quote") ? "" : " solo") + (on("world") || on("quote") ? "" : " hide");
-    show("main", on("clock") || on("weather") || on("photos") || on("scene") || on("timer") || on("todos"));
+    show("main", on("clock") || on("weather") || on("iss") || on("scene") || on("timer") || on("todos"));
   }
 
   function render() {
@@ -905,12 +1033,12 @@
     sizeCards();
     sizeTimer();
     drawScene();
-    photoTick();
+    drawIss();
     drawZones();
   }
 
   /* ---------- settings panel ---------- */
-  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["photos", "Photos"], ["scene", "Live view / scene"],
+  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["iss", "ISS tracker"], ["scene", "Live view / scene"],
     ["timer", "Focus timer"], ["todos", "To-do list"], ["world", "Time-zone strip"], ["quote", "Quote of the day"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
@@ -953,7 +1081,6 @@
     fillSelect("zoneAdd", opts, "");
     fillSelect("stripFrom", HOURS, state.strip_start); fillSelect("stripTo", HOURS, state.strip_end);
     fillSelect("setScene", SCENE_NAMES, state.scene);
-    fillSelect("setPhotoEvery", [[1, "1 minute"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]], state.photo_mins);
     $("setNight").className = "switch" + (state.night_enabled !== false ? " on" : "");
     fillSelect("nightFrom", HOURS, state.night_start); fillSelect("nightTo", HOURS, state.night_end);
   }
@@ -979,7 +1106,6 @@
   });
   $("stripFrom").addEventListener("change", function () { state.strip_start = +this.value; changed(); });
   $("stripTo").addEventListener("change", function () { state.strip_end = +this.value; changed(); });
-  $("setPhotoEvery").addEventListener("change", function () { state.photo_mins = +this.value; changed(); });
   $("setScene").addEventListener("change", function () { state.scene = this.value; sceneManual = null; changed(); });
   $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
   $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });
@@ -1027,7 +1153,9 @@
   tick(); drawQuote(); timerTick(); render(); loadWeather();
   window.dashboardStarted = true;
   setInterval(tick, 1000);
-  setInterval(photoTick, 15000);
+  setInterval(issFetch, 5000);             // position every 5 s
+  setInterval(function () { if (on("iss") && !$("night").className) drawIss(); }, 100);   // smooth pulse
+  issFetch();
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
   window.addEventListener("online", function () { sceneShown = null; drawScene(); });
