@@ -4,7 +4,7 @@ the version line (a hash of all files) changing is what makes the iPad
 download the new copy."""
 import hashlib, os
 HERE = os.path.dirname(os.path.abspath(__file__))
-files = ["index.html", "weather-icons.js", "apple-touch-icon.png"]
+files = ["index.html", "weather-icons.js", "cams.js", "apple-touch-icon.png"]
 for sub in ("scenes",):
     files += ["%s/%s" % (sub, f) for f in sorted(os.listdir(os.path.join(HERE, sub))) if f.endswith(".gif")]
 h = hashlib.sha1()

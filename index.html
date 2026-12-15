@@ -23,6 +23,7 @@
   }
 </script>
 <script src="weather-icons.js"></script>
+<script src="cams.js"></script>
 <style>
   /* Written for Safari 12 (iOS 12): no flex `gap`, no :is(), no aspect-ratio. */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -589,11 +590,6 @@
     { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true },
     { id: "earth-americas", name: "Earth over the Americas", credit: "NOAA GOES", sat: true,
       url: "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/678x678.jpg" },
-    { id: "zugspitze", name: "Zugspitze, Germany", credit: "foto-webcam.eu", tz: "Europe/Berlin", url: fw("zugspitze"), day: true },
-    { id: "kitzsteinhorn", name: "Kitzsteinhorn, Austria", credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw("kitzsteinhorn"), day: true },
-    { id: "salzburg", name: "Salzburg, Austria", credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw("salzburg") },
-    { id: "muenchen", name: "Munich, Germany", credit: "foto-webcam.eu", tz: "Europe/Berlin", url: fw("muenchen") },
-    { id: "wien", name: "Vienna, Austria", credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw("wien") }
   ];
   function camHour(tz) {
     try { return +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).format(new Date()) % 24; } catch (e) { return 12; }
@@ -601,13 +597,41 @@
   function camTime(tz) {
     try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date()); } catch (e) { return ""; }
   }
-  function liveChoices() {    // mountains only in daylight there; Earth and city views any time
-    var out = [];
-    for (var i = 0; i < LIVE.length; i++) {
-      var h = LIVE[i].tz ? camHour(LIVE[i].tz) : 12;
-      if (!LIVE[i].day || (h >= 8 && h < 17)) out.push(LIVE[i]);
-    }
+  // ~300 foto-webcam.eu cameras (cams.js). All are in the Alps area, so one sun position covers them.
+  var CAM_LIST = window.CAMS || [];
+  function camObj(c) {
+    return { id: c[0], name: c[1] + (c[2] ? ", " + c[2] : ""), credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw(c[0]), cam: true };
+  }
+  function camById(id) { for (var i = 0; i < CAM_LIST.length; i++) if (CAM_LIST[i][0] === id) return camObj(CAM_LIST[i]); return null; }
+  function sunElevation(lat, lon) {   // degrees above the horizon, good to about a degree
+    var d = new Date(), D = Math.PI / 180;
+    var day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000;
+    var decl = -23.44 * Math.cos(2 * Math.PI / 365 * (day + 10)) * D;
+    var ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15) - 12) * 15 * D;
+    return Math.asin(Math.sin(lat * D) * Math.sin(decl) + Math.cos(lat * D) * Math.cos(decl) * Math.cos(ha)) / D;
+  }
+  function camPool() {   // in the dark, only cameras low enough to look at lit towns and valleys
+    var night = sunElevation(47.3, 12) < -4, out = [];
+    for (var i = 0; i < CAM_LIST.length; i++) if (!night || CAM_LIST[i][5] < 1000) out.push(CAM_LIST[i]);
     return out;
+  }
+  var camSeen = store("camSeen") || [];
+  function randomCam() {   // a camera not shown recently
+    var pool = camPool(), fresh = [];
+    if (!pool.length) return null;
+    for (var i = 0; i < pool.length; i++) if (camSeen.indexOf(pool[i][0]) < 0) fresh.push(pool[i]);
+    if (!fresh.length) { camSeen = []; fresh = pool; }
+    var c = fresh[Math.floor(Math.random() * fresh.length)];
+    camSeen.push(c[0]); if (camSeen.length > 150) camSeen.shift();
+    store("camSeen", camSeen);
+    return camObj(c);
+  }
+  var liveSlot = -1, liveItem = null;
+  function nextLive() {   // about 1 in 6 views is Earth from space, the rest webcams
+    var r = Math.random();
+    if (r < 0.09 || !CAM_LIST.length) return LIVE[0];
+    if (r < 0.17) return LIVE[1];
+    return randomCam() || LIVE[0];
   }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function himawariUrl(back) {   // the satellite publishes ~30 min late, in 10-minute steps
@@ -619,9 +643,13 @@
   function pickScene() {
     var pick = state.scene || "rotate", slot = Math.floor(Date.now() / 600000), i;   // a new view every 10 min
     if (sceneManual !== null && Date.now() < sceneManualUntil) return sceneManual;
-    if (pick === "rotate") { var ch = liveChoices(); return { live: ch[slot % ch.length] }; }
+    if (pick === "rotate") {
+      if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = nextLive(); }
+      return { live: liveItem };
+    }
     if (pick === "pixel") return { pixel: slot % SCENES.length };
     for (i = 0; i < LIVE.length; i++) if (LIVE[i].id === pick) return { live: LIVE[i] };
+    var cm = camById(pick); if (cm) return { live: cm };
     for (i = 0; i < SCENES.length; i++) if (SCENES[i][0] === pick) return { pixel: i };
     return { pixel: 0 };
   }
@@ -707,6 +735,10 @@
     img.onerror = function () {
       if (liveLoading !== img) return;
       if (h && (back || 0) < 3) { showLive(cam, (back || 0) + 1); return; }   // that satellite frame isn't up yet
+      if (cam.cam && (state.scene || "rotate") === "rotate" && (back || 0) < 3) {   // camera down: try another
+        var other = randomCam();
+        if (other) { liveItem = other; sceneShown = "live:" + other.id; showLive(other, (back || 0) + 1); return; }
+      }
       showPixel(Math.floor(Date.now() / 600000) % SCENES.length, "live view needs internet");
       sceneLoadedAt = Date.now();
     };
@@ -722,10 +754,11 @@
   }
   $("wScene").addEventListener("click", function () {   // tap for the next view
     var pick = state.scene || "rotate", list, i, cur = sceneShown;
-    if (pick === "rotate" || /^live:/.test(cur)) {
-      list = liveChoices();
-      for (i = 0; i < list.length; i++) if ("live:" + list[i].id === cur) break;
-      sceneManual = { live: list[(i + 1) % list.length] };
+    if (pick === "rotate") {
+      liveItem = nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
+      sceneShown = null; drawScene(); return;
+    } else if (/^live:/.test(cur)) {
+      sceneManual = { live: LIVE[0].id === cur.slice(5) ? LIVE[1] : LIVE[0] };
     } else {
       sceneManual = { pixel: ((+String(cur).split(":")[1] || 0) + 1) % SCENES.length };
     }
@@ -947,7 +980,7 @@
     ["America/Los_Angeles", "PST", "Pacific Time (US)"], ["Europe/London", "GMT", "London"],
     ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
     ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
-  var SCENE_NAMES = [["rotate", "Live views (change every 10 min)"]];
+  var SCENE_NAMES = [["rotate", "Live views: " + (window.CAMS ? CAMS.length : 0) + " webcams + Earth (new every 10 min)"]];
   for (var li = 0; li < LIVE.length; li++) SCENE_NAMES.push([LIVE[li].id, "Live · " + LIVE[li].name]);
   SCENE_NAMES.push(["pixel", "Pixel art (change every 10 min)"], ["aquarium", "Pixel art · Aquarium"], ["fireplace", "Pixel art · Fireplace"],
     ["rain", "Pixel art · Rainy window"], ["city", "Pixel art · Night city"]);

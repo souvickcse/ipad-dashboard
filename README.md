@@ -18,3 +18,6 @@ then commit and push. The iPad picks up the new version the next time it's onlin
 
 The pixel-art scenes are drawn by `tools/make_gifs.py` (needs Pillow: `pip3 install pillow`);
 run it, then `python3 make_manifest.py`, to regenerate them.
+
+The live-view webcams come from `cams.js`; refresh that list now and then with
+`python3 tools/make_cams.py`, then `python3 make_manifest.py`, commit and push.
