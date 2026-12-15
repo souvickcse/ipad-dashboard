@@ -710,23 +710,29 @@
     store("camSeen", camSeen);
     return camObj(c);
   }
-  // Live video: scenic Caltrans road cameras (streams.js), plain HLS that iOS plays itself.
+  // Live video: scenic road cameras in California, Norway and Delaware (streams.js), plain HLS that iOS plays itself.
   var STREAM_LIST = window.STREAMS || [], streamSeen = store("streamSeen") || [];
-  function streamObj(x) { return { id: "v:" + x[2], name: x[1] + " · " + x[0], credit: "Caltrans", url: x[2], stream: true, tz: "America/Los_Angeles" }; }
-  function randomStream() {
-    if (!STREAM_LIST.length) return null;
+  function streamObj(x) { return { id: "v:" + x[2], name: x[1] + " · " + x[0], credit: x[6] || "Caltrans", url: x[2], stream: true, tz: x[5] || "America/Los_Angeles" }; }
+  function daylitStreams() {   // cameras where the sun is up right now
+    var out = [];
+    for (var i = 0; i < STREAM_LIST.length; i++) if (sunElevation(STREAM_LIST[i][3], STREAM_LIST[i][4]) > 1) out.push(STREAM_LIST[i]);
+    return out;
+  }
+  function randomStream(anyTime) {
+    var pool = daylitStreams();
+    if (!pool.length) { if (!anyTime) return null; pool = STREAM_LIST; }
+    if (!pool.length) return null;
     var fresh = [];
-    for (var i = 0; i < STREAM_LIST.length; i++) if (streamSeen.indexOf(STREAM_LIST[i][2]) < 0) fresh.push(STREAM_LIST[i]);
-    if (!fresh.length) { streamSeen = []; fresh = STREAM_LIST; }
+    for (var i = 0; i < pool.length; i++) if (streamSeen.indexOf(pool[i][2]) < 0) fresh.push(pool[i]);
+    if (!fresh.length) { streamSeen = []; fresh = pool; }
     var x = fresh[Math.floor(Math.random() * fresh.length)];
     streamSeen.push(x[2]); if (streamSeen.length > 60) streamSeen.shift();
     store("streamSeen", streamSeen);
     return streamObj(x);
   }
-  function californiaDay() { return sunElevation(37.5, -121) > 1; }
   var liveSlot = -1, liveItem = null;
-  function nextLive() {   // daytime in California: mostly live video; otherwise webcams, ~1 in 6 Earth
-    if (STREAM_LIST.length && californiaDay() && Math.random() < 0.65) return randomStream();
+  function nextLive() {   // mostly live video from wherever it's daytime; otherwise webcams, ~1 in 6 Earth
+    if (Math.random() < 0.65) { var vs = randomStream(false); if (vs) return vs; }
     var r = Math.random();
     if (r < 0.09 || !CAM_LIST.length) return LIVE[0];
     if (r < 0.17) return LIVE[1];
@@ -743,7 +749,7 @@
     var pick = state.scene || "rotate", slot = Math.floor(Date.now() / 600000), i;   // a new view every 10 min
     if (sceneManual !== null && Date.now() < sceneManualUntil) return sceneManual;
     if (pick === "rotate" || pick === "video") {
-      if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = (pick === "video" && randomStream()) || nextLive(); }
+      if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = (pick === "video" && randomStream(true)) || nextLive(); }
       return { live: liveItem };
     }
     if (pick === "pixel") return { pixel: slot % SCENES.length };
@@ -831,7 +837,7 @@
     function fail() {
       if (liveLoading !== token) return;
       stopVideo();
-      var o = (tries || 0) < 2 ? randomStream() : null;        // try another camera, then fall back to pictures
+      var o = (tries || 0) < 2 ? randomStream(state.scene === "video") : null;        // try another camera, then fall back to pictures
       if (!o) o = randomCam() || LIVE[0];
       liveItem = o; sceneShown = "live:" + o.id;
       if (o.stream) showStream(o, (tries || 0) + 1); else showLive(o);
@@ -898,7 +904,7 @@
   $("wScene").addEventListener("click", function () {   // tap for the next view
     var pick = state.scene || "rotate", list, i, cur = sceneShown;
     if (pick === "rotate" || pick === "video") {
-      liveItem = (pick === "video" && randomStream()) || nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
+      liveItem = (pick === "video" && randomStream(true)) || nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
       sceneShown = null; drawScene(); return;
     } else if (/^live:/.test(cur)) {
       sceneManual = { live: LIVE[0].id === cur.slice(5) ? LIVE[1] : LIVE[0] };
@@ -1156,7 +1162,7 @@
     ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
     ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
   var SCENE_NAMES = [["rotate", "Live: video + " + (window.CAMS ? CAMS.length : 0) + " webcams + Earth (new every 10 min)"],
-    ["video", "Live video only (" + (window.STREAMS ? STREAMS.length : 0) + " California cameras)"]];
+    ["video", "Live video only (" + (window.STREAMS ? STREAMS.length : 0) + " cameras: California, Norway, Delaware)"]];
   for (var li = 0; li < LIVE.length; li++) SCENE_NAMES.push([LIVE[li].id, "Live · " + LIVE[li].name]);
   SCENE_NAMES.push(["pixel", "Pixel art (change every 10 min)"], ["aquarium", "Pixel art · Aquarium"], ["fireplace", "Pixel art · Fireplace"],
     ["rain", "Pixel art · Rainy window"], ["city", "Pixel art · Night city"]);
