@@ -357,7 +357,7 @@
           <circle class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="url(#gTimer)" stroke-width="8"
                   stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
         </svg>
-        <div class="ring-text"><div class="t-mode">TIMER</div><div class="t-time">10:00</div></div>
+        <div class="ring-text"><div class="t-mode">TIMER</div><div class="t-time">0:00</div></div>
       </div>
       </div>
     </div>
@@ -921,9 +921,8 @@
 
 
   /* ---------- timers (kept in localStorage, so page reloads don't reset them) ----------
-     Focus: 25 min focus / 5 min break, swipe to switch.  Timer: a plain countdown, swipe to change its length.
+     Focus: 25 min focus / 5 min break, swipe to switch.  Timer: counts up from 0.
      Both: tap = start / pause, double-tap = reset. */
-  var TIMER2_MINS = [1, 3, 5, 10, 15, 20, 30, 45, 60];
   function makeTimer(cardId, key, cfg) {
     var card = $(cardId), T = store(key) || cfg.init(), flashUntil = 0;
     if (!cfg.valid(T)) T = cfg.init();
@@ -989,18 +988,40 @@
     },
     swipe: function (T) { T.mode = T.mode === "focus" ? "brk" : "focus"; }
   });
-  var plainT = makeTimer("wTimer2", "timer2", {
-    init: function () { return { mins: 10, endAt: null, left: 10 * 60000 }; },
-    valid: function (T) { return T.mins > 0; },
-    total: function (T) { return T.mins * 60000; },
-    label: function (T) { return "TIMER"; },
-    grad: function () { return "url(#gTimer)"; },
-    finish: function (T) { toast("⏰ " + T.mins + "-minute timer done"); T.left = T.mins * 60000; },
-    swipe: function (T, dir) {   // swipe left = longer, right = shorter
-      var i = TIMER2_MINS.indexOf(T.mins); if (i < 0) i = 3;
-      T.mins = TIMER2_MINS[Math.max(0, Math.min(TIMER2_MINS.length - 1, i + dir))];
+  // Timer: counts up from 0:00. Tap = start / pause, double-tap = back to 0. The ring fills once a minute.
+  var plainT = (function () {
+    var card = $("wTimer2"), S = store("stopwatch") || { startAt: null, acc: 0 };
+    function save() { store("stopwatch", S); }
+    function elapsed() { return S.acc + (S.startAt ? Date.now() - S.startAt : 0); }
+    function tick() {
+      var e = elapsed(), secs = Math.floor(e / 1000);
+      card.querySelector(".t-time").textContent = (secs >= 3600 ? Math.floor(secs / 3600) + ":" + pad(Math.floor(secs / 60) % 60) : Math.floor(secs / 60)) + ":" + pad(secs % 60);
+      card.querySelector(".t-mode").textContent = "TIMER";
+      card.querySelector(".ring-fg").setAttribute("stroke-dashoffset", (326.7 * (1 - (e % 60000) / 60000)).toFixed(1));
+      var cls = card.className.replace(/\s*\b(running|paused)\b/g, "");
+      card.className = cls + (S.startAt ? " running" : (e > 0 ? " paused" : ""));
     }
-  });
+    function toggle() {
+      if (S.startAt) { S.acc = elapsed(); S.startAt = null; } else { S.startAt = Date.now(); }
+      save(); tick();
+    }
+    function reset() { S.startAt = null; S.acc = 0; save(); tick(); }
+    function size() {
+      var sz = Math.max(60, Math.min(card.clientWidth - 12, card.clientHeight - 12));
+      var r = card.querySelector(".ring"); r.style.width = r.style.height = sz + "px";
+      card.querySelector(".t-time").style.fontSize = Math.round(sz * 0.24) + "px";
+      card.querySelector(".t-mode").style.fontSize = Math.max(8, Math.round(sz * 0.085)) + "px";
+    }
+    var tapT = null, lastTap = 0;
+    card.addEventListener("click", function () {
+      var now = Date.now();
+      if (now - lastTap < 320) { clearTimeout(tapT); lastTap = 0; reset(); return; }   // second tap: back to 0
+      lastTap = now;
+      tapT = setTimeout(toggle, 320);
+    });
+    card.addEventListener("dblclick", function (e) { e.preventDefault(); });
+    return { tick: tick, size: size };
+  })();
   function timerTick() { focusT.tick(); plainT.tick(); }
   function sizeTimer() { focusT.size(); plainT.size(); }
   window.addEventListener("resize", sizeTimer);
