@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en" manifest="offline.appcache">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- Opens full screen (no Safari bars) when added to the Home Screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Dashboard</title>
+<script>
+  // Safety net, kept separate so it still runs if the main script fails to
+  // load or parse (e.g. a half-saved file): retry until the dashboard starts.
+  setTimeout(function () { if (!window.dashboardStarted) location.reload(); }, 15000);
+  // Offline copy: the iPad opens its saved copy first, then (when online)
+  // checks the website for a newer version; once downloaded, switch to it.
+  if (window.applicationCache) {
+    window.applicationCache.addEventListener("updateready", function () {
+      try { window.applicationCache.swapCache(); } catch (e) {}
+      location.reload();
+    });
+  }
+</script>
+<script src="weather-icons.js"></script>
+<style>
+  /* Written for Safari 12 (iOS 12): no flex `gap`, no :is(), no aspect-ratio. */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0e1116; color: #e8ecf1;
+    font-family: -apple-system, "Helvetica Neue", sans-serif; overflow: hidden;
+    -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
+  button, input { font: inherit; color: inherit; }
+
+  /* Strip behind the iOS status bar, in the widget color ("black-translucent"
+     status bar shows it through with white text). */
+  .statusbar { position: fixed; top: 0; left: 0; right: 0; height: 20px; background: #171c24; z-index: 5; }
+
+  .app { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 26px 12px 12px;
+    display: flex; flex-direction: column; }
+  .app > * { margin-top: 10px; }
+  .app > *:first-child { margin-top: 0; }
+  /* widget grid: 3 columns, rows share the height; hidden widgets reflow */
+  .main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr 1fr;
+    grid-auto-rows: minmax(0, 1fr); grid-auto-flow: row dense; grid-gap: 10px; }
+  .main > .card { min-height: 0; overflow: hidden; }
+  .wide { grid-column: span 2; }
+  .card { background: #171c24; border-radius: 14px; padding: 10px 14px; position: relative; }
+  .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8a96a8; margin-bottom: 6px; }
+  .muted { color: #8a96a8; }
+  .hide { display: none !important; }
+
+  /* clock */
+  .clock-card { display: flex; flex-direction: column; justify-content: center; padding: 12px 16px;
+    background: #171c24; background-image: radial-gradient(circle at 0% 0%, rgba(79,156,249,.22), transparent 55%),
+      radial-gradient(circle at 100% 100%, rgba(178,107,255,.18), transparent 55%); }
+  .clock-top { display: flex; align-items: center; }
+  .face { width: 96px; height: 96px; flex: none; margin-right: 14px; }
+  .clock-digits { min-width: 0; }
+  #clockDay { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; }
+  #time { font-size: 56px; font-weight: 200; line-height: 1; letter-spacing: -1px; white-space: nowrap;
+    background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 55%, #d6b8ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  #time .colon { -webkit-animation: blink 2s steps(1) infinite; animation: blink 2s steps(1) infinite; }
+  @-webkit-keyframes blink { 50% { opacity: .25; } } @keyframes blink { 50% { opacity: .25; } }
+  #ampm { display: inline-block; font-size: 15px; font-weight: 300; letter-spacing: .12em; margin-left: 5px;
+    vertical-align: 26px; color: #b9a6f0; -webkit-text-fill-color: #b9a6f0; -webkit-background-clip: border-box; background: none; }
+  #date { font-size: 15px; margin-top: 4px; color: #b9c3d0; white-space: nowrap; }
+
+  /* weather */
+  .wx-card { padding: 10px 14px; background: #171c24; }
+  .wx-card.k-day   { background-image: radial-gradient(circle at 100% 0%, rgba(255,176,64,.26), transparent 60%); }
+  .wx-card.k-night { background-image: radial-gradient(circle at 100% 0%, rgba(130,115,255,.26), transparent 60%); }
+  .wx-card.k-cloud { background-image: radial-gradient(circle at 100% 0%, rgba(160,175,200,.20), transparent 60%); }
+  .wx-card.k-rain  { background-image: radial-gradient(circle at 100% 0%, rgba(70,150,230,.28), transparent 60%); }
+  .wx-card.k-snow  { background-image: radial-gradient(circle at 100% 0%, rgba(200,230,255,.24), transparent 60%); }
+  .wx-card.k-storm { background-image: radial-gradient(circle at 100% 0%, rgba(170,110,255,.30), transparent 60%); }
+  .wx-card { display: flex; flex-direction: column; }
+  #city { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; text-transform: uppercase;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; flex: none; }
+  .wx-top { display: flex; align-items: center; justify-content: space-between; }
+  .wx-temp { font-size: 54px; font-weight: 200; line-height: 1; letter-spacing: -2px;
+    background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .wx-top svg { display: block; flex: none; }
+  .wx-row { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-top: 2px; white-space: nowrap; }
+  .wx-desc { color: #e8ecf1; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .wx-desc b { font-weight: 400; color: #8a96a8; }
+  .wx-hl { color: #b9c3d0; flex: none; padding-left: 8px; }
+  .wx-hl i { font-style: normal; color: #7d889b; }
+  .wx-meta { font-size: 11px; color: #8a96a8; }
+  .wx-meta svg { display: inline-block; vertical-align: -1px; margin-right: 3px; }
+  .wx-meta span { margin-right: 12px; }
+  .wx-days { display: flex; margin-top: auto; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.07); }
+  .wx-day { flex: 1; min-width: 0; text-align: center; border-left: 1px solid rgba(255,255,255,.07); }
+  .wx-day:first-child { border-left: 0; }
+  .wx-day-top { display: flex; align-items: center; justify-content: center; font-size: 10px;
+    letter-spacing: .14em; color: #8a96a8; font-weight: 700; }
+  .wx-day-top svg { display: block; margin-left: 5px; }
+  .wx-day-t { font-size: 13px; color: #e8ecf1; white-space: nowrap; margin-top: 1px; }
+  .wx-day-t span { color: #7d889b; margin-left: 4px; }
+  .wx-body { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+  /* taller rows (when other widgets are hidden): scale up */
+  .tall .wx-temp { font-size: 78px; letter-spacing: -3px; }
+  .tall .wx-row { font-size: 16px; margin-top: 6px; }
+  .tall .wx-meta { font-size: 13px; margin-top: 4px; }
+  .tall .wx-days { padding-top: 10px; }
+  .tall .wx-day-top { flex-direction: column; font-size: 11px; }
+  .tall .wx-day-top svg { margin: 5px 0 3px; }
+  .tall .wx-day-t { font-size: 16px; }
+  .tall .face { width: 108px; height: 108px; margin-right: 16px; }
+  .tall #time { font-size: 56px; }
+  .tall #ampm { font-size: 15px; vertical-align: 26px; }
+  .tall #clockDay { font-size: 14px; }
+  .tall #date { font-size: 16px; margin-top: 6px; }
+
+
+  /* todos */
+  .todo-card { display: flex; flex-direction: column; }
+  #todos { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0; padding: 0; list-style: none; }
+  #todos li { padding: 6px 2px; border-bottom: 1px solid #222935; font-size: 14px; }
+  #todos li.done { color: #5d6878; text-decoration: line-through; }
+  #todos li:before { content: "○ "; color: #4f9cf9; }
+  #todos li.done:before { content: "● "; color: #5d6878; }
+  .row { display: flex; margin-top: 6px; }
+  .row input { flex: 1; min-width: 0; background: #0e1116; border: 1px solid #2a3240; border-radius: 10px;
+    padding: 6px 10px; outline: none; -webkit-user-select: text; user-select: text; }
+  .row button, .btn { background: #252c37; border: 0; border-radius: 10px; padding: 6px 12px; margin-left: 8px; }
+  button:active { opacity: .6; }
+
+  /* animated scene */
+  .scene-card { padding: 0; background: #000; }
+  .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scene-name { position: absolute; left: 10px; bottom: 8px; font-size: 11px; letter-spacing: .08em;
+    text-transform: uppercase; color: rgba(255,255,255,.75); background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 8px; }
+
+  /* pixel pet */
+  .pet-card { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .pet-card img { width: 140px; height: 112px; image-rendering: pixelated; }
+  #petSay { font-size: 13px; color: #b9c3d0; margin-top: 2px; }
+
+  /* focus timer: tap the ring to start / pause */
+  .timer-card { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px;
+    background-image: radial-gradient(circle at 50% 45%, rgba(79,156,249,.14), transparent 62%); }
+  .timer-card.brk { background-image: radial-gradient(circle at 50% 45%, rgba(72,214,160,.14), transparent 62%); }
+  .ring { position: relative; width: 150px; height: 150px; flex: none; cursor: pointer; }
+  .ring svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+    -webkit-transform: rotate(-90deg); transform: rotate(-90deg); }
+  .ring-text { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center;
+    justify-content: center; flex-direction: column; }
+  #timerMode { font-size: 11px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; }
+  .brk #timerMode { color: #6fe0b4; }
+  #timerTime { font-size: 36px; font-weight: 200; line-height: 1.1; letter-spacing: -1px;
+    background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .paused #timerTime { opacity: .5; }
+  .running .ring { -webkit-animation: breathe 3s ease-in-out infinite; animation: breathe 3s ease-in-out infinite; }
+  @-webkit-keyframes breathe { 50% { -webkit-transform: scale(1.025); } }
+  @keyframes breathe { 50% { transform: scale(1.025); } }
+  .timer-card { -ms-touch-action: manipulation; touch-action: manipulation; }
+  .tdots { display: flex; margin-top: 10px; }
+  .tdots i { width: 7px; height: 7px; border-radius: 4px; margin: 0 4px; background: #343d4d;
+    -webkit-transition: width .25s, background .25s; transition: width .25s, background .25s; }
+  .tdots i.on { width: 20px; background: -webkit-linear-gradient(left, #4f9cf9, #b26bff); }
+  .brk .tdots i.on { background: -webkit-linear-gradient(left, #48d6a0, #4fb8f9); }
+  .timer-card.done { -webkit-animation: flash 1s 4; animation: flash 1s 4; }
+  @-webkit-keyframes flash { 50% { background-color: #24406e; } }
+  @keyframes flash { 50% { background-color: #24406e; } }
+
+  /* time-zone strip: one smooth timeline per zone, a glowing "now" line across both */
+  .tz-card { padding: 10px 14px; flex: none; }
+  .tz { display: flex; }
+  .tz-info { width: 150px; flex: none; padding-right: 10px; }
+  .tz-row { height: 40px; display: flex; align-items: center; }
+  .tz-row + .tz-row { margin-top: 8px; }
+  .tz-name { flex: 1; min-width: 0; }
+  .tz-abbr { font-size: 15px; font-weight: 700; letter-spacing: .12em; color: #7fb6ff; }
+  .tz-row.alt .tz-abbr { color: #c49bff; }
+  .tz-desc { display: none; font-size: 10px; color: #8a96a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .tz-now { text-align: right; padding-left: 8px; white-space: nowrap; }
+  .tz-now b { font-size: 22px; font-weight: 200; letter-spacing: -.5px;
+    background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .tz-now small { font-size: 10px; color: #b9a6f0; margin-left: 2px; letter-spacing: .1em; }
+  .tz-now div { font-size: 10px; color: #8a96a8; }
+  .tz-cells { flex: 1; min-width: 0; position: relative; }
+  .tz-track { display: flex; height: 40px; border-radius: 12px; overflow: hidden; }
+  .tz-track + .tz-track { margin-top: 8px; }
+  .tz-h { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px;
+    white-space: nowrap; line-height: 1.05; }
+  .tz-h small { font-size: 8px; opacity: .7; letter-spacing: .08em; margin-top: 1px; }
+  .tz-h.n0 { background: #141a26; color: #6f7c93; }   /* deep night */
+  .tz-h.n1 { background: #1a2335; color: #8796b3; }   /* late evening */
+  .tz-h.n2 { background: #233456; color: #b4c6e6; }   /* dawn / dusk */
+  .tz-h.n3 { background: #2d4c84; color: #e6eefc; }   /* day */
+  .tz-h.date { background: -webkit-linear-gradient(top, #3a3070, #2a2452); color: #d9ccff; font-weight: 700;
+    font-size: 9px; letter-spacing: .08em; }
+  .tz-h.date b { font-size: 13px; }
+  .solo .tz-info { width: 230px; }
+  .solo .tz-desc { display: block; }
+  .tz-now-line { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px;
+    background: -webkit-linear-gradient(top, #ffffff, #c49bff); box-shadow: 0 0 8px rgba(196,155,255,.9); pointer-events: none; }
+  .tz-now-line:before { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 4px;
+    background: #fff; box-shadow: 0 0 8px #c49bff; }
+
+  /* quote */
+  /* bottom row: strip takes 2 of the 3 grid columns, the quote the third */
+  .bottom { flex: none; display: grid; grid-template-columns: 2fr 1fr; grid-gap: 10px; }
+  .bottom.solo { grid-template-columns: 1fr; }
+  .quote { display: flex; flex-direction: column; justify-content: center; padding: 10px 16px;
+    background-image: radial-gradient(circle at 0% 0%, rgba(178,107,255,.16), transparent 60%); min-width: 0; }
+  .quote-mark { font-size: 40px; line-height: 20px; height: 18px; font-family: Georgia, serif; color: #8f7ad8; }
+  .quote-text { font-size: 13px; line-height: 1.35; color: #e8ecf1; font-style: italic; overflow: hidden;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+  .quote-by { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8a96a8; margin-top: 5px; }
+  .solo .quote { text-align: center; }
+  .solo .quote-mark { display: none; }
+
+
+
+  #toast { position: fixed; left: 50%; bottom: 80px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    background: #2f6fd6; padding: 8px 16px; border-radius: 20px; font-size: 14px; opacity: 0; z-index: 30;
+    -webkit-transition: opacity .3s; transition: opacity .3s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+
+  /* night dim: tap anywhere to wake for 5 minutes */
+  #night { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.85);
+    z-index: 10; align-items: center; justify-content: center; flex-direction: column; color: #6b7585; }
+  #night.on { display: flex; }
+  #nightTime { font-size: 120px; font-weight: 100; }
+
+  /* settings */
+  #gear { position: fixed; right: 14px; bottom: 14px; width: 34px; height: 34px; border-radius: 17px; z-index: 8;
+    background: rgba(23,28,36,.85); border: 1px solid rgba(255,255,255,.08); color: #8a96a8; font-size: 18px;
+    line-height: 32px; text-align: center; }
+  #settings { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: #0e1116;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 30px 0 40px; }
+  #settings.on { display: block; }
+  .set-wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+  .set-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .set-head h2 { margin: 0; font-size: 24px; font-weight: 300; }
+  .set-sec { background: #171c24; border-radius: 14px; padding: 6px 14px; margin-bottom: 16px; }
+  .set-title { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: #7fb6ff; text-transform: uppercase; margin: 0 0 6px 4px; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; min-height: 46px; border-bottom: 1px solid #222935; font-size: 16px; }
+  .set-row:last-child { border-bottom: 0; }
+  .set-row .muted { font-size: 13px; }
+  .set-row select, .set-row input[type=text], .set-row input[type=search] { background: #0e1116; border: 1px solid #2a3240; border-radius: 10px;
+    padding: 8px 10px; font-size: 16px; color: #e8ecf1; -webkit-user-select: text; user-select: text; }
+  .set-row input[type=text], .set-row input[type=search] { flex: 1; min-width: 0; margin-right: 8px; }
+  .sbtn { background: #252c37; border: 0; border-radius: 10px; padding: 9px 14px; font-size: 15px; color: #e8ecf1; }
+  .sbtn.primary { background: -webkit-linear-gradient(left, #4f9cf9, #b26bff); color: #fff; font-weight: 600; }
+  .sbtn.small { padding: 6px 10px; font-size: 13px; margin-left: 6px; }
+  .switch { position: relative; width: 52px; height: 32px; border-radius: 16px; background: #343d4d; flex: none;
+    -webkit-transition: background .2s; transition: background .2s; }
+  .switch:after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 13px; background: #fff;
+    -webkit-transition: left .2s; transition: left .2s; }
+  .switch.on { background: #4f9cf9; }
+  .switch.on:after { left: 23px; }
+  .city-res { padding: 10px 4px; border-bottom: 1px solid #222935; font-size: 15px; }
+  .city-res:last-child { border-bottom: 0; }
+  .city-res span { color: #8a96a8; font-size: 13px; }
+  .set-foot { text-align: center; font-size: 12px; color: #5d6878; margin-top: 10px; }
+
+  /* portrait */
+  @media (orientation: portrait) {
+    .main { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="statusbar"></div>
+<div class="app" id="app">
+  <div class="main" id="main">
+    <div class="card clock-card" id="wClock">
+      <div class="clock-top">
+        <svg class="face" viewBox="0 0 100 100">
+          <defs><linearGradient id="faceRim" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient></defs>
+          <circle cx="50" cy="50" r="47" fill="#0e1116" stroke="url(#faceRim)" stroke-width="3"/>
+          <g id="faceTicks"></g>
+          <line id="hHour" x1="50" y1="54" x2="50" y2="28" stroke="#e8ecf1" stroke-width="4.5" stroke-linecap="round"/>
+          <line id="hMin" x1="50" y1="56" x2="50" y2="15" stroke="#9cc4ff" stroke-width="3" stroke-linecap="round"/>
+          <line id="hSec" x1="50" y1="60" x2="50" y2="11" stroke="#ff9f43" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="50" cy="50" r="3.5" fill="#ff9f43"/>
+        </svg>
+        <div class="clock-digits">
+          <div id="clockDay"></div>
+          <div id="time">--:--</div>
+          <div id="date"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card wx-card" id="wWeather">
+      <span id="city">…</span>
+      <div id="wx" class="muted" style="flex:1;display:flex;flex-direction:column">Loading…</div>
+    </div>
+    <div class="card pet-card" id="wPet">
+      <img id="petImg" src="pet/idle.gif" alt="">
+      <div id="petSay">…</div>
+    </div>
+    <div class="card scene-card wide" id="wScene">
+      <img id="sceneImg" src="scenes/aquarium.gif" alt="">
+      <div class="scene-name" id="sceneName">Aquarium</div>
+    </div>
+    <div class="card timer-card" id="wTimer">
+      <div class="ring" id="ring">
+        <svg viewBox="0 0 120 120">
+          <defs>
+            <linearGradient id="gFocus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient>
+            <linearGradient id="gBreak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#48d6a0"/><stop offset="1" stop-color="#4fb8f9"/></linearGradient>
+          </defs>
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#232a36" stroke-width="7"/>
+          <circle id="ringFg" cx="60" cy="60" r="52" fill="none" stroke="url(#gFocus)" stroke-width="7"
+                  stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+        </svg>
+        <div class="ring-text"><div id="timerMode">FOCUS</div><div id="timerTime">25:00</div></div>
+      </div>
+      <div class="tdots"><i data-m="focus"></i><i data-m="brk"></i></div>
+    </div>
+    <div class="card todo-card wide" id="wTodos">
+      <div class="label">To-do <span class="muted" style="float:right;text-transform:none;letter-spacing:0" id="clearDone">clear done</span></div>
+      <ul id="todos"></ul>
+      <form class="row" id="todoForm"><input id="todoInput" placeholder="Add a task" autocomplete="off"><button>Add</button></form>
+    </div>
+  </div>
+
+  <div class="bottom" id="bottomRow">
+    <div class="card tz-card" id="wWorld"><div class="tz" id="tz"></div></div>
+    <div class="card quote" id="wQuote"></div>
+  </div>
+</div>
+
+<div id="night"><div id="nightTime"></div><div>Tap to wake</div></div>
+<div id="gear">⚙</div>
+<div id="settings"><div class="set-wrap">
+  <div class="set-head"><h2>Settings</h2><button class="sbtn primary" id="setDone">Done</button></div>
+  <div class="set-title">Widgets</div><div class="set-sec" id="setWidgets"></div>
+  <div class="set-title">Weather city</div>
+  <div class="set-sec">
+    <div class="set-row"><span>Current</span><span class="muted" id="setCityNow"></span></div>
+    <form class="set-row" id="citySearch"><input type="search" id="cityQ" placeholder="Search a city" autocomplete="off"><button class="sbtn">Search</button></form>
+    <div id="cityResults"></div>
+  </div>
+  <div class="set-title">Time-zone strip</div>
+  <div class="set-sec">
+    <div id="setZones"></div>
+    <div class="set-row"><span>Add a zone</span><select id="zoneAdd"></select></div>
+    <div class="set-row"><span>Hours shown</span><span><select id="stripFrom"></select> <span class="muted">to</span> <select id="stripTo"></select></span></div>
+  </div>
+  <div class="set-title">Scene &amp; pet</div>
+  <div class="set-sec">
+    <div class="set-row"><span>Animated scene</span><select id="setScene"></select></div>
+    <div class="set-row"><span>Pet name</span><input type="text" id="setPet" maxlength="16" style="flex:none;width:160px;margin:0"></div>
+  </div>
+  <div class="set-title">Night mode</div>
+  <div class="set-sec">
+    <div class="set-row"><span>Dim the screen at night</span><div class="switch" id="setNight"></div></div>
+    <div class="set-row"><span>From</span><select id="nightFrom"></select></div>
+    <div class="set-row"><span>Until</span><select id="nightTo"></select></div>
+  </div>
+  <div class="set-title">App</div>
+  <div class="set-sec">
+    <div class="set-row"><span>Check for a new version</span><button class="sbtn small" id="setUpdate">Check now</button></div>
+    <div class="set-row"><span>Reload the dashboard</span><button class="sbtn small" id="setReload">Reload</button></div>
+  </div>
+  <div class="set-foot">Everything runs on this iPad. Weather comes from Open-Meteo when there's internet.</div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+/* ES5 only: runs on Safari 12 / iPad mini 2. Standalone: no server needed. */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  /* Settings live on this iPad (localStorage); there's no server. */
+  var DEFAULTS = {
+    widgets: { clock: true, weather: true, pet: true, scene: true, timer: true, todos: false, world: true, quote: true },
+    city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
+    world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
+    strip_start: 17, strip_end: 3,
+    scene: "rotate", pet_name: "Byte",
+    night_enabled: true, night_start: 23, night_end: 7
+  };
+  function loadSettings() {
+    var s = store("settings") || {}, out = {}, k;
+    for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
+    for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
+    return out;
+  }
+  var state;
+  var wakeUntil = 0, lastTodosJson = "";
+
+  function getJSON(url, cb) {
+    var x = new XMLHttpRequest();
+    x.open("GET", url, true);
+    x.timeout = 15000;
+    x.onload = function () { var d = null; try { d = JSON.parse(x.responseText); } catch (e) {} cb(x.status === 200 ? d : null); };
+    x.onerror = x.ontimeout = function () { cb(null); };
+    x.send();
+  }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s == null ? "" : String(s); return d.innerHTML; }
+  function toast(msg) { var t = $("toast"); t.textContent = msg; t.className = "show"; clearTimeout(toast.t); toast.t = setTimeout(function () { t.className = ""; }, 2200); }
+  function pad(n) { return n < 10 ? "0" + n : "" + n; }
+  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+  function on(k) { return !state.widgets || state.widgets[k] !== false; }
+  function saveSettings() { store("settings", state); }
+  state = loadSettings();
+
+  var DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+  var MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+  /* ---------- clock + night mode ---------- */
+  function isNight(h) {
+    var s = state.night_start, e = state.night_end;
+    return s > e ? (h >= s || h < e) : (h >= s && h < e);
+  }
+  function tick() {
+    var d = new Date(), h = d.getHours(), h12 = h % 12 || 12;
+    var mi = d.getMinutes(), se = d.getSeconds();
+    $("time").innerHTML = h12 + '<span class="colon">:</span>' + pad(mi) + '<span id="ampm">' + (h < 12 ? "AM" : "PM") + '</span>';
+    $("clockDay").textContent = DAYS[d.getDay()].toUpperCase();
+    $("date").textContent = d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear();
+    $("hHour").setAttribute("transform", "rotate(" + ((h % 12) * 30 + mi * 0.5) + " 50 50)");
+    $("hMin").setAttribute("transform", "rotate(" + (mi * 6 + se * 0.1) + " 50 50)");
+    $("hSec").setAttribute("transform", "rotate(" + (se * 6) + " 50 50)");
+    $("nightTime").textContent = h12 + ":" + pad(d.getMinutes());
+    var dim = state.night_enabled !== false && isNight(h) && Date.now() > wakeUntil && !$("settings").className;
+    $("night").className = dim ? "on" : "";
+    timerTick();
+  }
+  (function () {   // clock-face hour marks
+    var NS = "http://www.w3.org/2000/svg", g = $("faceTicks");
+    for (var i = 0; i < 12; i++) {
+      var big = i % 3 === 0, l = document.createElementNS(NS, "line");
+      l.setAttribute("x1", "50"); l.setAttribute("x2", "50");
+      l.setAttribute("y1", big ? "7" : "8"); l.setAttribute("y2", big ? "15" : "12");
+      l.setAttribute("stroke", big ? "#e8ecf1" : "#56627a"); l.setAttribute("stroke-width", big ? "3" : "2");
+      l.setAttribute("stroke-linecap", "round"); l.setAttribute("transform", "rotate(" + i * 30 + " 50 50)");
+      g.appendChild(l);
+    }
+  })();
+  $("night").addEventListener("click", function () { wakeUntil = Date.now() + 5 * 60 * 1000; tick(); });
+
+  /* ---------- weather ---------- */
+  var DROP = '<svg width="10" height="11" viewBox="0 0 10 12"><path d="M5 0.5 C5 0.5 1 5.2 1 7.7 A4 4 0 0 0 9 7.7 C9 5.2 5 0.5 5 0.5 Z" fill="#6fb3ff"/></svg>';
+  var WIND = '<svg width="12" height="10" viewBox="0 0 14 11"><path d="M1 3.5 H9 A2 2 0 1 0 7 1.5 M1 7 H11.5 A2 2 0 1 1 9.5 9" fill="none" stroke="#9aa6b8" stroke-width="1.4" stroke-linecap="round"/></svg>';
+  function wxKind(code, isDay) {
+    if (code >= 95) return "storm";
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+    if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+    if (code >= 2) return "cloud";
+    return isDay ? "day" : "night";
+  }
+  var WX_URL = "https://api.open-meteo.com/v1/forecast?current=temperature_2m,apparent_temperature,weather_code," +
+    "wind_speed_10m,relative_humidity_2m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4";
+  function loadWeather() {
+    var c = state.city;
+    getJSON(WX_URL + "&latitude=" + c.lat + "&longitude=" + c.lon, function (d) {
+      if (!d || !d.current) {
+        if (!lastWx) { $("city").textContent = c.name; $("wx").textContent = "Weather needs internet"; }
+        return;
+      }
+      d.place = c.name; d.fetched = Date.now();
+      lastWx = d; drawWeather(); store("lastWeather", d);
+    });
+  }
+  var lastWx = null;
+  function ago(t) {
+    var m = Math.round((Date.now() - t) / 60000);
+    return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago";
+  }
+  function drawWeather() {
+    var d = lastWx; if (!d) return;
+    var tall = /\btall\b/.test($("wWeather").className);
+    {
+      $("city").textContent = d.place;
+      var c = d.current, dl = d.daily, html = "";
+      var hi = dl ? Math.round(dl.temperature_2m_max[0]) : null, lo = dl ? Math.round(dl.temperature_2m_min[0]) : null;
+      html += '<div class="wx-body"><div class="wx-top"><div class="wx-temp">' + Math.round(c.temperature_2m) + '°</div>' +
+        weatherIcon(c.weather_code, c.is_day, tall ? 84 : 52) + '</div>' +
+        '<div class="wx-row"><div class="wx-desc">' + esc(weatherLabel(c.weather_code)) + ' <b>· feels ' + Math.round(c.apparent_temperature) + '°</b></div>' +
+        (hi != null ? '<div class="wx-hl">' + hi + '° <i>/ ' + lo + '°</i></div>' : '') + '</div>' +
+        '<div class="wx-meta"><span>' + DROP + (c.relative_humidity_2m != null ? Math.round(c.relative_humidity_2m) + '%' : '–') + '</span><span>' +
+        WIND + (c.wind_speed_10m != null ? Math.round(c.wind_speed_10m) + ' km/h' : '–') + '</span>' +
+        (d.fetched && Date.now() - d.fetched > 3600000 ? '<span>· ' + ago(d.fetched) + '</span>' : '') + '</div></div>';
+      if (dl) {
+        html += '<div class="wx-days">';
+        for (var i = 1; i < dl.time.length && i <= 3; i++) {
+          var dt = new Date(dl.time[i] + "T12:00:00");
+          html += '<div class="wx-day"><div class="wx-day-top">' + DAYS[dt.getDay()].slice(0, 3).toUpperCase() +
+            weatherIcon(dl.weather_code[i], 1, tall ? 32 : 18) + '</div><div class="wx-day-t">' + Math.round(dl.temperature_2m_max[i]) +
+            '°<span>' + Math.round(dl.temperature_2m_min[i]) + '°</span></div></div>';
+        }
+        html += '</div>';
+      }
+      $("wx").innerHTML = html;
+      $("wWeather").className = $("wWeather").className.replace(/\s*k-\w+/g, "") + " k-" + wxKind(c.weather_code, c.is_day);
+      $("wx").className = "";
+    }
+  }
+  // Top-row cards get bigger type when hidden widgets make the row tall.
+  var wasTall = null;
+  function sizeCards() {
+    var h = Math.max($("wClock").offsetHeight, $("wWeather").offsetHeight), tall = h > 215 && $("wClock").offsetWidth > 300;
+    if (tall === wasTall) return;
+    wasTall = tall;
+    var ids = ["wClock", "wWeather"];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      el.className = el.className.replace(/\s*\btall\b/g, "") + (tall ? " tall" : "");
+    }
+    drawWeather();
+  }
+  window.addEventListener("resize", sizeCards);
+  $("city").addEventListener("click", function () { openSettings(); });
+
+
+  /* ---------- todos ---------- */
+  var todos = store("todos") || [];
+  function drawTodos() {
+    var j = JSON.stringify(todos);
+    if (j === lastTodosJson) return;
+    lastTodosJson = j;
+    var html = "";
+    for (var i = 0; i < todos.length; i++) {
+      var t = todos[i];
+      html += '<li data-id="' + t.id + '" class="' + (t.done ? "done" : "") + '">' + esc(t.text) + '</li>';
+    }
+    $("todos").innerHTML = html || '<li class="muted" style="list-style:none">Nothing to do 🎉</li>';
+  }
+  function saveTodos() { store("todos", todos); drawTodos(); }
+  $("todos").addEventListener("click", function (e) {
+    var id = +e.target.getAttribute("data-id");
+    for (var i = 0; i < todos.length; i++) if (todos[i].id === id) todos[i].done = !todos[i].done;
+    saveTodos();
+  });
+  $("todoForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = $("todoInput").value.replace(/^\s+|\s+$/g, "");
+    $("todoInput").value = ""; $("todoInput").blur();
+    if (v) { todos.push({ id: Date.now(), text: v.slice(0, 200), done: false }); saveTodos(); }
+  });
+  $("clearDone").addEventListener("click", function () {
+    var keep = [];
+    for (var i = 0; i < todos.length; i++) if (!todos[i].done) keep.push(todos[i]);
+    todos = keep; saveTodos();
+  });
+
+  /* ---------- animated scenes ---------- */
+  var SCENES = [["aquarium", "Aquarium"], ["fireplace", "Fireplace"], ["rain", "Rainy window"], ["city", "Night city"]];
+  var sceneManual = null, sceneManualUntil = 0, sceneShown = null;
+  function drawScene() {
+    var pick = state.scene || "rotate", idx = 0;
+    if (sceneManual !== null && Date.now() < sceneManualUntil) idx = sceneManual;
+    else if (pick === "rotate") idx = Math.floor(Date.now() / 600000) % SCENES.length;   // new scene every 10 min
+    else for (var i = 0; i < SCENES.length; i++) if (SCENES[i][0] === pick) idx = i;
+    if (idx === sceneShown) return;
+    sceneShown = idx;
+    $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
+    $("sceneName").textContent = SCENES[idx][1];
+  }
+  $("wScene").addEventListener("click", function () {   // tap for the next scene
+    sceneManual = ((sceneShown || 0) + 1) % SCENES.length;
+    sceneManualUntil = Date.now() + 30 * 60000;
+    drawScene();
+  });
+
+  /* ---------- pixel pet ---------- */
+  var petHappyUntil = 0, petMood = null;
+  function drawPet() {
+    var name = state.pet_name || "Byte", mood, say;
+    var h = new Date().getHours();
+    if (Date.now() < petHappyUntil) { mood = "happy"; say = name + " loves you! 💙"; }
+    else if (isNight(h) && state.night_enabled !== false) { mood = "sleep"; say = name + " is sleeping…"; }
+    else if (T.endAt && T.mode === "focus") { mood = "busy"; say = name + " is focusing with you"; }
+    else if (T.endAt) { mood = "happy"; say = name + " is on a break too"; }
+    else { mood = "idle"; say = name + " is chilling"; }
+    $("petSay").textContent = say;
+    if (mood !== petMood) { petMood = mood; $("petImg").src = "pet/" + mood + ".gif"; }
+  }
+  $("wPet").addEventListener("click", function () { petHappyUntil = Date.now() + 5000; drawPet(); });
+
+  /* ---------- focus timer (kept in localStorage, so page reloads don't reset it) ---------- */
+  var MODES = { focus: { mins: 25, label: "FOCUS", grad: "url(#gFocus)" }, brk: { mins: 5, label: "BREAK", grad: "url(#gBreak)" } };
+  var T = store("timer") || { mode: "focus", endAt: null, left: 25 * 60000 };
+  if (!MODES[T.mode]) T = { mode: "focus", endAt: null, left: 25 * 60000 };
+  var timerFlashUntil = 0;
+  function timerSave() { store("timer", T); }
+  function timerLeft() { return T.endAt ? Math.max(0, T.endAt - Date.now()) : T.left; }
+  function timerTick() {
+    var m = MODES[T.mode], left = timerLeft(), total = m.mins * 60000;
+    if (T.endAt && left === 0) {           // finished: flash, then switch mode
+      T.endAt = null;
+      var next = T.mode === "focus" ? "brk" : "focus";
+      toast(T.mode === "focus" ? "Focus done! Take a 5-minute break ☕" : "Break over: back to focus 💪");
+      T.mode = next; T.left = MODES[next].mins * 60000; timerSave();
+      timerFlashUntil = Date.now() + 4200;
+      m = MODES[T.mode]; left = T.left; total = m.mins * 60000;
+    }
+    var secs = Math.ceil(left / 1000), started = left < total;
+    $("timerTime").textContent = Math.floor(secs / 60) + ":" + pad(secs % 60);
+    $("timerMode").textContent = m.label;
+    var fg = $("ringFg");
+    fg.setAttribute("stroke", m.grad);
+    fg.setAttribute("stroke-dashoffset", (326.7 * (1 - left / total)).toFixed(1));
+    var dots = $("wTimer").querySelectorAll(".tdots i");
+    for (var i = 0; i < dots.length; i++) dots[i].className = dots[i].getAttribute("data-m") === T.mode ? "on" : "";
+    var card = $("wTimer"), cls = card.className.replace(/\s*\b(running|paused|brk|done)\b/g, "");
+    card.className = cls + (T.endAt ? " running" : (started ? " paused" : "")) + (T.mode === "brk" ? " brk" : "") + (Date.now() < timerFlashUntil ? " done" : "");
+  }
+  function sizeTimer() {   // ring fills the card
+    var card = $("wTimer"), size = Math.max(90, Math.min(card.clientWidth - 24, card.clientHeight - 40));
+    var r = $("ring"); r.style.width = r.style.height = size + "px";
+    $("timerTime").style.fontSize = Math.round(size * 0.25) + "px";
+    $("timerMode").style.fontSize = Math.max(9, Math.round(size * 0.065)) + "px";
+  }
+  window.addEventListener("resize", sizeTimer);
+  // Gestures on the whole card: tap = start/pause, double-tap = reset,
+  // swipe left/right = switch between Focus and Break.
+  var tapTimer = null, lastTap = 0, swipeX = null, swipeY = 0, swiped = false;
+  function timerToggle() {
+    if (T.endAt) { T.left = timerLeft(); T.endAt = null; } else { T.endAt = Date.now() + timerLeft(); }
+    timerSave(); timerTick();
+  }
+  function timerReset() { T.endAt = null; T.left = MODES[T.mode].mins * 60000; timerSave(); timerTick(); }
+  function timerSwitch() {
+    T.mode = T.mode === "focus" ? "brk" : "focus"; T.endAt = null; T.left = MODES[T.mode].mins * 60000; timerSave(); timerTick();
+  }
+  var wT = $("wTimer");
+  wT.addEventListener("touchstart", function (e) {
+    var t = e.touches[0]; swipeX = t.clientX; swipeY = t.clientY; swiped = false;
+  });
+  wT.addEventListener("touchend", function (e) {
+    if (swipeX === null) return;
+    var t = e.changedTouches[0], dx = t.clientX - swipeX, dy = t.clientY - swipeY;
+    swipeX = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; timerSwitch(); }
+  });
+  wT.addEventListener("click", function () {
+    if (swiped) { swiped = false; return; }
+    var now = Date.now();
+    if (now - lastTap < 320) {              // second tap: reset instead of toggling
+      clearTimeout(tapTimer); lastTap = 0; timerReset(); return;
+    }
+    lastTap = now;
+    tapTimer = setTimeout(timerToggle, 320);
+  });
+  wT.addEventListener("dblclick", function (e) { e.preventDefault(); });
+  window.timerSwitch = timerSwitch;   // for testing
+
+  /* ---------- quote of the day ---------- */
+  var QUOTES = [
+    ["Where the mind is without fear and the head is held high.", "Rabindranath Tagore"],
+    ["Arise, awake, and stop not till the goal is reached.", "Swami Vivekananda"],
+    ["The journey of a thousand miles begins with one step.", "Lao Tzu"],
+    ["It does not matter how slowly you go as long as you do not stop.", "Confucius"],
+    ["We suffer more often in imagination than in reality.", "Seneca"],
+    ["The happiness of your life depends upon the quality of your thoughts.", "Marcus Aurelius"],
+    ["Well done is better than well said.", "Benjamin Franklin"],
+    ["Simplicity is the ultimate sophistication.", "Leonardo da Vinci"],
+    ["Quality is not an act, it is a habit.", "Aristotle"],
+    ["Be the change that you wish to see in the world.", "Mahatma Gandhi"],
+    ["The secret of getting ahead is getting started.", "Mark Twain"],
+    ["Imagination is more important than knowledge.", "Albert Einstein"],
+    ["Genius is one percent inspiration and ninety-nine percent perspiration.", "Thomas Edison"],
+    ["Go confidently in the direction of your dreams.", "Henry David Thoreau"],
+    ["Do not go where the path may lead; go where there is no path and leave a trail.", "Ralph Waldo Emerson"],
+    ["Faith is the bird that feels the light when the dawn is still dark.", "Rabindranath Tagore"],
+    ["Take up one idea. Make that one idea your life.", "Swami Vivekananda"],
+    ["Knowing yourself is the beginning of all wisdom.", "Aristotle"],
+    ["Luck is what happens when preparation meets opportunity.", "Seneca"],
+    ["Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius"],
+    ["An investment in knowledge pays the best interest.", "Benjamin Franklin"],
+    ["Nature does not hurry, yet everything is accomplished.", "Lao Tzu"],
+    ["Our greatest glory is not in never falling, but in rising every time we fall.", "Confucius"],
+    ["Life is like riding a bicycle. To keep your balance you must keep moving.", "Albert Einstein"],
+    ["I have not failed. I've just found 10,000 ways that won't work.", "Thomas Edison"],
+    ["Learning never exhausts the mind.", "Leonardo da Vinci"],
+    ["You cannot cross the sea merely by standing and staring at the water.", "Rabindranath Tagore"],
+    ["Strength is life, weakness is death.", "Swami Vivekananda"],
+    ["Whatever you are, be a good one.", "Abraham Lincoln"],
+    ["The best way out is always through.", "Robert Frost"]
+  ];
+  function drawQuote() {
+    var day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    var q = QUOTES[day % QUOTES.length];
+    $("wQuote").innerHTML = '<div class="quote-mark">“</div><div class="quote-text">' + esc(q[0]) + '</div><div class="quote-by">' + esc(q[1]) + '</div>';
+  }
+
+  /* ---------- time-zone strip (like a world-time planner) ---------- */
+  var FMT = {};
+  function zoneParts(ms, tz) {
+    try {
+      if (!FMT[tz]) FMT[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour12: false, weekday: "short",
+        year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+    } catch (e) { return null; }
+    var m = FMT[tz].format(new Date(ms)).match(/(\w+),\s*(\d+)\/(\d+)\/(\d+),?\s*(\d+):(\d+)/);
+    if (!m) return null;
+    var p = { wd: m[1], mo: +m[2], d: +m[3], y: +m[4], h: +m[5] % 24, mi: +m[6] };
+    p.off = Math.round((Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi) - Math.floor(ms / 60000) * 60000) / 60000);
+    return p;
+  }
+  function zoneAbbr(tz, fallback) {
+    try {
+      var s = new Date().toLocaleTimeString("en-US", { timeZone: tz, timeZoneName: "short" });
+      var a = s.split(" ").pop();
+      return /GMT|UTC|\+/.test(a) ? fallback : a;
+    } catch (e) { return fallback; }
+  }
+  var MON = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  var tzDrawnFor = "", TZ_START = 17, TZ_END = 3, TZ_COLS = 11;
+  function hourShade(h) {
+    if (h >= 8 && h < 18) return "n3";
+    if ((h >= 6 && h < 8) || (h >= 18 && h < 21)) return "n2";
+    if (h >= 21 || h < 1) return "n1";
+    return "n0";
+  }
+  function drawZones() {
+    var zones = state.world_zones && state.world_zones.length ? state.world_zones
+      : [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }];
+    TZ_START = state.strip_start; TZ_END = state.strip_end;
+    TZ_COLS = ((TZ_END - TZ_START + 24) % 24) + 1;           // e.g. 5 PM … 3 AM = 11 hours
+    var now = Date.now(), key = Math.floor(now / 60000) + JSON.stringify(zones) + TZ_START + "-" + TZ_END;
+    if (key === tzDrawnFor) return;
+    tzDrawnFor = key;
+    var home = zoneParts(now, zones[0].tz);
+    if (!home) return;
+    // Columns: home-zone hours from 5 PM to 3 AM (this evening, or last
+    // evening if it's already past midnight).
+    var homeLocal = now + home.off * 60000;
+    var dayStart = Math.floor(homeLocal / 86400000) * 86400000 - (TZ_END < TZ_START && home.h <= TZ_END ? 86400000 : 0);
+    var startInstant = dayStart + TZ_START * 3600000 - home.off * 60000;
+    var info = "", tracks = "";
+    for (var z = 0; z < zones.length; z++) {
+      var zn = zones[z], cur = zoneParts(now, zn.tz);
+      if (!cur) continue;
+      var diff = (cur.off - home.off) / 60, ad = Math.abs(diff);
+      var offTxt = z === 0 ? "" : " · " + (diff > 0 ? "+" : diff < 0 ? "−" : "") + (ad % 1 ? ad.toFixed(1) : ad) + "h";
+      var mon = MON[cur.mo - 1];
+      info += '<div class="tz-row' + (z % 2 ? " alt" : "") + '"><div class="tz-name"><div class="tz-abbr">' +
+        esc(zoneAbbr(zn.tz, zn.label)) + '</div><div class="tz-desc">' + esc(zn.desc || zn.tz) + offTxt + '</div></div>' +
+        '<div class="tz-now"><b>' + (cur.h % 12 || 12) + ':' + pad(cur.mi) + '</b><small>' + (cur.h < 12 ? "AM" : "PM") + '</small><div>' +
+        cur.wd + ', ' + mon.charAt(0) + mon.slice(1).toLowerCase() + ' ' + cur.d + '</div></div></div>';
+      var hours = "";
+      for (var k = 0; k < TZ_COLS; k++) {
+        var p = zoneParts(startInstant + k * 3600000, zn.tz), hh = p.h;
+        if (hh === 0 && p.mi === 0) {
+          hours += '<div class="tz-h date">' + MON[p.mo - 1] + '<b>' + p.d + '</b></div>';
+        } else {
+          hours += '<div class="tz-h ' + hourShade(hh) + '">' + (hh % 12 || 12) + (p.mi ? ':' + pad(p.mi) : '') +
+            '<small>' + (hh < 12 ? "AM" : "PM") + '</small></div>';
+        }
+      }
+      tracks += '<div class="tz-track">' + hours + '</div>';
+    }
+    var frac = (now - startInstant) / (TZ_COLS * 3600000);   // exact position of "now"
+    if (frac >= 0 && frac <= 1) tracks += '<div class="tz-now-line" style="left:' + (frac * 100).toFixed(2) + '%"></div>';
+    $("tz").innerHTML = '<div class="tz-info">' + info + '</div><div class="tz-cells">' + tracks + '</div>';
+  }
+
+
+
+  /* ---------- widget visibility ---------- */
+  function show(id, vis) {
+    var el = $(id);
+    el.className = el.className.replace(/\s*\bhide\b/g, "") + (vis ? "" : " hide");
+  }
+  function applyWidgets() {
+    show("wClock", on("clock")); show("wWeather", on("weather")); show("wPet", on("pet"));
+    show("wScene", on("scene")); show("wTimer", on("timer"));
+    show("wTodos", on("todos")); show("wWorld", on("world")); show("wQuote", on("quote"));
+    show("bottomRow", on("world") || on("quote"));
+    $("bottomRow").className = "bottom" + (on("world") && on("quote") ? "" : " solo") + (on("world") || on("quote") ? "" : " hide");
+    show("main", on("clock") || on("weather") || on("pet") || on("scene") || on("timer") || on("todos"));
+  }
+
+  function render() {
+    drawTodos();
+    applyWidgets();
+    sizeCards();
+    sizeTimer();
+    drawScene();
+    drawPet();
+    drawZones();
+  }
+
+  /* ---------- settings panel ---------- */
+  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["pet", "Pixel pet"], ["scene", "Animated scene"],
+    ["timer", "Focus timer"], ["todos", "To-do list"], ["world", "Time-zone strip"], ["quote", "Quote of the day"]];
+  var ZONE_CHOICES = [
+    ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
+    ["America/Chicago", "CST", "Central Time (US)"], ["America/Denver", "MST", "Mountain Time (US)"],
+    ["America/Los_Angeles", "PST", "Pacific Time (US)"], ["Europe/London", "GMT", "London"],
+    ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
+    ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
+  var SCENE_NAMES = [["rotate", "Change every 10 minutes"], ["aquarium", "Aquarium"], ["fireplace", "Fireplace"], ["rain", "Rainy window"], ["city", "Night city"]];
+  function hourName(h) { return (h % 12 || 12) + " " + (h < 12 ? "AM" : "PM"); }
+  function fillSelect(id, items, value) {
+    var html = "";
+    for (var i = 0; i < items.length; i++)
+      html += '<option value="' + esc(items[i][0]) + '"' + (String(items[i][0]) === String(value) ? " selected" : "") + '>' + esc(items[i][1]) + '</option>';
+    $(id).innerHTML = html;
+  }
+  var HOURS = []; for (var hh = 0; hh < 24; hh++) HOURS.push([hh, hourName(hh)]);
+  function changed() { saveSettings(); tzDrawnFor = ""; sceneShown = null; render(); drawSettings(); }
+  function drawSettings() {
+    var html = "", i;
+    for (i = 0; i < WIDGET_NAMES.length; i++)
+      html += '<div class="set-row"><span>' + WIDGET_NAMES[i][1] + '</span><div class="switch' + (on(WIDGET_NAMES[i][0]) ? " on" : "") +
+        '" data-w="' + WIDGET_NAMES[i][0] + '"></div></div>';
+    $("setWidgets").innerHTML = html;
+    $("setCityNow").textContent = state.city.name;
+    var zs = state.world_zones; html = "";
+    for (i = 0; i < zs.length; i++)
+      html += '<div class="set-row"><span>' + (i === 0 ? "🏠 " : "") + '<b>' + esc(zs[i].label) + '</b> <span class="muted">' + esc(zs[i].desc) + '</span></span><span>' +
+        (i > 0 ? '<button class="sbtn small" data-home="' + i + '">Make home</button>' : '') +
+        (zs.length > 1 ? '<button class="sbtn small" data-del="' + i + '">Remove</button>' : '') + '</span></div>';
+    $("setZones").innerHTML = html;
+    var opts = [["", zs.length >= 4 ? "Up to 4 zones" : "Choose…"]];
+    if (zs.length < 4) for (i = 0; i < ZONE_CHOICES.length; i++) {
+      var used = false;
+      for (var j = 0; j < zs.length; j++) if (zs[j].tz === ZONE_CHOICES[i][0]) used = true;
+      if (!used) opts.push([ZONE_CHOICES[i][0], ZONE_CHOICES[i][1] + " – " + ZONE_CHOICES[i][2]]);
+    }
+    fillSelect("zoneAdd", opts, "");
+    fillSelect("stripFrom", HOURS, state.strip_start); fillSelect("stripTo", HOURS, state.strip_end);
+    fillSelect("setScene", SCENE_NAMES, state.scene);
+    $("setPet").value = state.pet_name;
+    $("setNight").className = "switch" + (state.night_enabled !== false ? " on" : "");
+    fillSelect("nightFrom", HOURS, state.night_start); fillSelect("nightTo", HOURS, state.night_end);
+  }
+  function openSettings() { drawSettings(); $("settings").className = "on"; $("night").className = ""; }
+  $("gear").addEventListener("click", openSettings);
+  $("setDone").addEventListener("click", function () {
+    var n = $("setPet").value.replace(/^\s+|\s+$/g, "");
+    if (n && n !== state.pet_name) { state.pet_name = n.slice(0, 16); saveSettings(); }
+    $("settings").className = ""; $("setPet").blur(); render();
+  });
+  $("setWidgets").addEventListener("click", function (e) {
+    var w = e.target.getAttribute("data-w");
+    if (w) { state.widgets[w] = !on(w); changed(); }
+  });
+  $("setZones").addEventListener("click", function (e) {
+    var h = e.target.getAttribute("data-home"), d = e.target.getAttribute("data-del"), zs = state.world_zones;
+    if (h) { var z = zs.splice(+h, 1)[0]; zs.unshift(z); changed(); }
+    if (d) { zs.splice(+d, 1); changed(); }
+  });
+  $("zoneAdd").addEventListener("change", function () {
+    for (var i = 0; i < ZONE_CHOICES.length; i++) if (ZONE_CHOICES[i][0] === this.value) {
+      state.world_zones.push({ tz: ZONE_CHOICES[i][0], label: ZONE_CHOICES[i][1], desc: ZONE_CHOICES[i][2] });
+      changed();
+    }
+  });
+  $("stripFrom").addEventListener("change", function () { state.strip_start = +this.value; changed(); });
+  $("stripTo").addEventListener("change", function () { state.strip_end = +this.value; changed(); });
+  $("setScene").addEventListener("change", function () { state.scene = this.value; sceneManual = null; changed(); });
+  $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
+  $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });
+  $("nightTo").addEventListener("change", function () { state.night_end = +this.value; changed(); });
+  $("citySearch").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var q = $("cityQ").value.replace(/^\s+|\s+$/g, "");
+    if (q.length < 2) return;
+    $("cityQ").blur();
+    $("cityResults").innerHTML = '<div class="city-res muted">Searching…</div>';
+    getJSON("https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&name=" + encodeURIComponent(q), function (d) {
+      var res = (d && d.results) || [], html = "";
+      cityList = res;
+      for (var i = 0; i < res.length; i++) {
+        var r = res[i];
+        html += '<div class="city-res" data-i="' + i + '">' + esc(r.name) + ' <span>' + esc([r.admin1, r.country].filter(function (x) { return x; }).join(", ")) + '</span></div>';
+      }
+      $("cityResults").innerHTML = html || '<div class="city-res muted">' + (d ? "No city found" : "Needs internet") + '</div>';
+    });
+  });
+  var cityList = [];
+  $("cityResults").addEventListener("click", function (e) {
+    var el = e.target.getAttribute("data-i") ? e.target : e.target.parentNode, i = el.getAttribute && el.getAttribute("data-i");
+    if (i === null || i === undefined || !cityList[+i]) return;
+    var r = cityList[+i];
+    state.city = { name: r.name, lat: r.latitude, lon: r.longitude };
+    $("cityResults").innerHTML = ""; $("cityQ").value = "";
+    lastWx = null; $("wx").textContent = "Loading…"; changed(); loadWeather();
+  });
+  $("setUpdate").addEventListener("click", function () {
+    var ac = window.applicationCache, b = this;
+    if (!ac || ac.status === 0) { toast("No saved copy yet"); return; }
+    b.textContent = "Checking…";
+    var done = function (msg) { b.textContent = "Check now"; toast(msg); };
+    ac.addEventListener("noupdate", function () { done("You have the latest version"); });
+    ac.addEventListener("error", function () { done("Couldn't check: no internet?"); });
+    try { ac.update(); } catch (e) { done("Couldn't check right now"); }
+  });
+  $("setReload").addEventListener("click", function () { location.reload(); });
+
+  var savedWx = store("lastWeather");
+  if (savedWx && savedWx.current && savedWx.place === state.city.name) { lastWx = savedWx; drawWeather(); }
+  else { $("city").textContent = state.city.name; }
+
+  tick(); drawQuote(); timerTick(); render(); loadWeather();
+  window.dashboardStarted = true;
+  setInterval(tick, 1000);
+  setInterval(function () { drawPet(); }, 5000);
+  setInterval(loadWeather, 15 * 60 * 1000);
+  setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
+  // Look for a new version of the page every hour (needs internet).
+  setInterval(function () { try { if (window.applicationCache && window.applicationCache.status !== 0) window.applicationCache.update(); } catch (e) {} }, 3600000);
+})();
+</script>
+</body>
+</html>

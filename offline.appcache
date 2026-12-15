@@ -1,0 +1,16 @@
+CACHE MANIFEST
+# version c309812b19b2
+./
+index.html
+weather-icons.js
+apple-touch-icon.png
+scenes/aquarium.gif
+scenes/city.gif
+scenes/fireplace.gif
+scenes/rain.gif
+pet/busy.gif
+pet/happy.gif
+pet/idle.gif
+pet/sleep.gif
+NETWORK:
+*
