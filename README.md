@@ -15,3 +15,6 @@ while online so it saves its offline copy.
 ## Changing it
 Edit the files, run `python3 make_manifest.py` (updates the version in `offline.appcache`),
 then commit and push. The iPad picks up the new version the next time it's online.
+
+The pixel-art scenes and pet are drawn by `tools/make_gifs.py` (needs Pillow: `pip3 install pillow`);
+run it, then `python3 make_manifest.py`, to regenerate them.
