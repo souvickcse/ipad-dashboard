@@ -1,9 +1,8 @@
 CACHE MANIFEST
-# version 9a166956a17a
+# version 596a246c5133
 ./
 index.html
 weather-icons.js
-worldmap.js
 apple-touch-icon.png
 scenes/aquarium.gif
 scenes/city.gif

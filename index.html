@@ -23,7 +23,6 @@
   }
 </script>
 <script src="weather-icons.js"></script>
-<script src="worldmap.js"></script>
 <style>
   /* Written for Safari 12 (iOS 12): no flex `gap`, no :is(), no aspect-ratio. */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -141,25 +140,9 @@
   @-webkit-keyframes livePulse { 50% { opacity: .3; } }
   @keyframes livePulse { 50% { opacity: .3; } }
 
-  /* ISS tracker */
-  .iss-card { display: flex; flex-direction: column; padding: 10px 14px 8px;
-    background: #171c24; background-image: radial-gradient(circle at 100% 0%, rgba(130,115,255,.16), transparent 60%); }
-  .iss-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
-  .iss-title { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; text-transform: uppercase; }
-  .iss-live { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #e8ecf1; }
-  .iss-live:before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 4px; background: #ff4d5e;
-    margin-right: 5px; vertical-align: 1px; -webkit-animation: livePulse 2s infinite; animation: livePulse 2s infinite; }
-  .iss-live.off { color: #8a96a8; }
-  .iss-live.off:before { background: #5d6878; -webkit-animation: none; animation: none; }
-  #issOver { font-size: 15px; font-weight: 300; margin-top: 2px; flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .iss-map { flex: 1; min-height: 0; position: relative; margin: 4px 0; }
-  #issMap { position: absolute; top: 0; left: 0; }
-  .iss-stats { display: flex; flex: none; border-top: 1px solid rgba(255,255,255,.07); padding-top: 5px; }
-  .iss-stats div { flex: 1; text-align: center; min-width: 0; }
-  .iss-stats div + div { border-left: 1px solid rgba(255,255,255,.07); }
-  .iss-stats b { display: block; font-size: 13px; font-weight: 600; color: #e8ecf1; white-space: nowrap; }
-  .iss-stats span { display: block; font-size: 9px; letter-spacing: .1em; color: #8a96a8; text-transform: uppercase; }
+  /* street view card (uses the scene-card look) */
+  #streetMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
+  #streetName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* focus timer: tap the ring to start / pause */
   .timer-card { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px;
@@ -316,16 +299,10 @@
       <span id="city">…</span>
       <div id="wx" class="muted" style="flex:1;display:flex;flex-direction:column">Loading…</div>
     </div>
-    <div class="card iss-card" id="wIss">
-      <div class="iss-head"><span class="iss-title">ISS · Space station</span><span class="iss-live" id="issLive">LIVE</span></div>
-      <div id="issOver">Finding the station…</div>
-      <div class="iss-map" id="issBox"><canvas id="issMap"></canvas></div>
-      <div class="iss-stats">
-        <div><b id="issSpeed">–</b><span>km/h</span></div>
-        <div><b id="issAlt">–</b><span>km high</span></div>
-        <div><b id="issPos">–</b><span>lat · lon</span></div>
-        <div><b id="issSun">–</b><span>now in</span></div>
-      </div>
+    <div class="card scene-card" id="wStreet">
+      <div id="streetMsg">Finding a street…</div>
+      <img id="streetImg" alt="">
+      <div class="scene-name" id="streetName" style="display:none"></div>
     </div>
     <div class="card scene-card wide" id="wScene">
       <img id="sceneImg" alt="">
@@ -401,7 +378,7 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, iss: true, scene: true, timer: true, todos: false, world: true, quote: true },
+    widgets: { clock: true, weather: true, street: true, scene: true, timer: true, todos: false, world: true, quote: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3,
@@ -418,6 +395,11 @@
       if (!s.widgets.hasOwnProperty("iss")) s.widgets.iss = s.widgets.photos;
       delete s.widgets.photos;
     }
+    if (s.widgets && s.widgets.hasOwnProperty("iss")) {     // the ISS tracker became the street view card
+      if (!s.widgets.hasOwnProperty("street")) s.widgets.street = s.widgets.iss;
+      delete s.widgets.iss;
+    }
+    if (s.scene === "street") s.scene = "rotate";             // street view moved out of the scene card
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
     return out;
@@ -604,7 +586,6 @@
     ["Melbourne", "Australia", -37.81, 144.96], ["Auckland", "New Zealand", -36.85, 174.76]
   ];
   var LIVE = [
-    { id: "street", name: "Random street view", credit: "Panoramax", street: true },
     { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true },
     { id: "earth-americas", name: "Earth over the Americas", credit: "NOAA GOES", sat: true,
       url: "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/678x678.jpg" },
@@ -645,68 +626,71 @@
     return { pixel: 0 };
   }
   function showPixel(idx, note) {
-    if (window.streetResetReady) streetReset();
     $("sceneImg").className = "";
     $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
     $("sceneName").innerHTML = esc(SCENES[idx][1]) + (note ? ' <i>· ' + esc(note) + '</i>' : '');
   }
-  window.streetResetReady = true;
   var MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  // Street views from Panoramax (open, free, no account; photos CC BY-SA).
+  // Street view card: Panoramax (open, free, no account; photos CC BY-SA).
+  var streetAt = 0, streetLoading = null;
   function streetReset() {
-    var el = $("sceneImg"), st = el.style;
+    var st = $("streetImg").style;
     st.webkitTransition = st.transition = "none"; st.webkitTransform = st.transform = "";
     st.width = st.height = st.top = st.left = "";
   }
+  function streetFail(msg) {
+    streetAt = Date.now() - 4 * 60000;           // try again in about a minute
+    if (!$("streetImg").getAttribute("src")) { $("streetMsg").textContent = msg; $("streetMsg").style.display = "block"; }
+  }
   function showStreet(tries) {   // a random photo near a random city
     var loading = {};
-    liveLoading = loading;
+    streetLoading = loading; streetAt = Date.now();
     var pl = STREET_PLACES[Math.floor(Math.random() * STREET_PLACES.length)];
     var lat = pl[2] + (Math.random() - 0.5) * 0.04, lon = pl[3] + (Math.random() - 0.5) * 0.04, d = 0.01;
     getJSON("https://api.panoramax.xyz/api/search?limit=40&bbox=" +
       [(lon - d).toFixed(5), (lat - d).toFixed(5), (lon + d).toFixed(5), (lat + d).toFixed(5)].join(","), function (r) {
-      if (liveLoading !== loading) return;
+      if (streetLoading !== loading) return;
       var list = (r && r.features) || [], ok = [];
       for (var i = 0; i < list.length; i++) if (list[i].assets && list[i].assets.sd) ok.push(list[i]);
       if (!ok.length) {
         if (r && (tries || 0) < 5) { showStreet((tries || 0) + 1); return; }   // no photos there: try elsewhere
-        streetReset(); showPixel(0, r ? "no street photos found" : "street view needs internet"); sceneLoadedAt = Date.now(); return;
+        streetFail(r ? "No street photos found" : "Street view needs internet"); return;
       }
       var f = ok[Math.floor(Math.random() * ok.length)], pr = f.properties || {};
       var fov = (pr["pers:interior_orientation"] || {}).field_of_view, pano = !(fov < 180);
       var url = f.assets.sd.href, img = new Image();
-      liveLoading = img;
+      streetLoading = img;
       img.onload = function () {
-        if (liveLoading !== img) return;
-        var el = $("sceneImg"), card = $("wScene"), cw = card.offsetWidth, ch = card.offsetHeight;
+        if (streetLoading !== img) return;
+        var el = $("streetImg"), card = $("wStreet"), cw = card.offsetWidth, ch = card.offsetHeight;
         streetReset();
-        el.className = ""; el.src = url;
+        el.src = url;
         if (pano && img.width >= img.height * 1.8) {
           // 360° photo: show a ~120° slice around the forward view and pan slowly across it.
-          var w = cw * 3, h = w / 2, start = -(w / 2 - cw / 2) - w * 0.15 * (Math.random() < 0.5 ? 1 : -1);
+          var w = Math.max(cw * 3, ch * 2), h = w / 2, mid = -(w / 2 - cw / 2), side = Math.random() < 0.5 ? 1 : -1;
+          var start = mid + side * w * 0.15;
           el.style.width = w + "px"; el.style.height = h + "px";
           el.style.top = (ch - h) / 2 + "px"; el.style.left = start + "px";
-          var shift = (start > -(w / 2 - cw / 2) ? -1 : 1) * w * 0.3;
           setTimeout(function () {
             el.style.webkitTransition = el.style.transition = "-webkit-transform 290s linear, transform 290s linear";
-            el.style.webkitTransform = el.style.transform = "translate3d(" + shift + "px,0,0)";
+            el.style.webkitTransform = el.style.transform = "translate3d(" + (-side * w * 0.3) + "px,0,0)";
           }, 60);
         }
         var dt = new Date(pr.datetime), when = isNaN(dt) ? "" : MONTHS3[dt.getMonth()] + " " + dt.getFullYear();
-        $("sceneName").innerHTML = '<span class="live">Street</span>' + esc(pl[0] + ", " + pl[1]) + ' <i>· ' + esc(when ? when + " · " : "") + 'Panoramax</i>';
-        sceneLoadedAt = Date.now();
+        $("streetName").innerHTML = '<span class="live">Street</span>' + esc(pl[0] + ", " + pl[1]) + ' <i>· ' + esc(when ? when + " · " : "") + 'Panoramax</i>';
+        $("streetName").style.display = "block"; $("streetMsg").style.display = "none";
       };
       img.onerror = function () {
-        if (liveLoading !== img) return;
+        if (streetLoading !== img) return;
         if ((tries || 0) < 5) { showStreet((tries || 0) + 1); return; }   // that photo's server failed: try another
-        streetReset(); showPixel(0, "street view needs internet"); sceneLoadedAt = Date.now();
+        streetFail("Street view needs internet");
       };
       img.src = url;
     });
   }
+  function streetTick() { if (on("street") && Date.now() - streetAt > 5 * 60000) showStreet(0); }   // a new place every 5 min
+  $("wStreet").addEventListener("click", function () { showStreet(0); });                       // tap: somewhere new
   function showLive(cam, back) {
-    if (cam.street) { showStreet(0); return; }
-    streetReset();
     var h = cam.sat && !cam.url ? himawariUrl(back || 0) : null;
     var url = h ? h.url : cam.url + "?t=" + Math.floor(Date.now() / 120000);   // skip the browser's cached copy
     var img = new Image();
@@ -732,13 +716,12 @@
     if (!on("scene")) return;
     var sc = pickScene(), key = sc.live ? "live:" + sc.live.id : "pixel:" + sc.pixel;
     // Live pictures refresh every 2 minutes; otherwise only redraw when the choice changes.
-    if (key === sceneShown && !(sc.live && Date.now() - sceneLoadedAt > (sc.live.street ? 300000 : 120000))) return;   // new street spot every 5 min
+    if (key === sceneShown && !(sc.live && Date.now() - sceneLoadedAt > 120000)) return;
     sceneShown = key;
     if (sc.live) showLive(sc.live); else { liveLoading = null; showPixel(sc.pixel); }
   }
   $("wScene").addEventListener("click", function () {   // tap for the next view
     var pick = state.scene || "rotate", list, i, cur = sceneShown;
-    if (pick === "street") { sceneShown = null; drawScene(); return; }   // tap: another random street
     if (pick === "rotate" || /^live:/.test(cur)) {
       list = liveChoices();
       for (i = 0; i < list.length; i++) if ("live:" + list[i].id === cur) break;
@@ -750,165 +733,6 @@
     drawScene();
   });
 
-  /* ---------- ISS tracker (wheretheiss.at, no key) ---------- */
-  var ISS_API = "https://api.wheretheiss.at/v1/satellites/25544";
-  var COUNTRY = {};
-  (function () {
-    var list = "AD Andorra|AE UAE|AF Afghanistan|AG Antigua|AL Albania|AM Armenia|AO Angola|AQ Antarctica|AR Argentina|AT Austria|AU Australia|AZ Azerbaijan|BA Bosnia|BD Bangladesh|BE Belgium|BF Burkina Faso|BG Bulgaria|BH Bahrain|BI Burundi|BJ Benin|BN Brunei|BO Bolivia|BR Brazil|BS Bahamas|BT Bhutan|BW Botswana|BY Belarus|BZ Belize|CA Canada|CD DR Congo|CF Central African Rep.|CG Congo|CH Switzerland|CI Côte d\'Ivoire|CL Chile|CM Cameroon|CN China|CO Colombia|CR Costa Rica|CU Cuba|CV Cape Verde|CY Cyprus|CZ Czechia|DE Germany|DJ Djibouti|DK Denmark|DM Dominica|DO Dominican Rep.|DZ Algeria|EC Ecuador|EE Estonia|EG Egypt|EH Western Sahara|ER Eritrea|ES Spain|ET Ethiopia|FI Finland|FJ Fiji|FK Falkland Islands|FM Micronesia|FR France|GA Gabon|GB United Kingdom|GD Grenada|GE Georgia|GF French Guiana|GH Ghana|GL Greenland|GM Gambia|GN Guinea|GQ Equatorial Guinea|GR Greece|GT Guatemala|GW Guinea-Bissau|GY Guyana|HN Honduras|HR Croatia|HT Haiti|HU Hungary|ID Indonesia|IE Ireland|IL Israel|IN India|IQ Iraq|IR Iran|IS Iceland|IT Italy|JM Jamaica|JO Jordan|JP Japan|KE Kenya|KG Kyrgyzstan|KH Cambodia|KI Kiribati|KM Comoros|KP North Korea|KR South Korea|KW Kuwait|KZ Kazakhstan|LA Laos|LB Lebanon|LK Sri Lanka|LR Liberia|LS Lesotho|LT Lithuania|LU Luxembourg|LV Latvia|LY Libya|MA Morocco|MD Moldova|ME Montenegro|MG Madagascar|MH Marshall Islands|MK North Macedonia|ML Mali|MM Myanmar|MN Mongolia|MR Mauritania|MT Malta|MU Mauritius|MV Maldives|MW Malawi|MX Mexico|MY Malaysia|MZ Mozambique|NA Namibia|NC New Caledonia|NE Niger|NG Nigeria|NI Nicaragua|NL Netherlands|NO Norway|NP Nepal|NR Nauru|NZ New Zealand|OM Oman|PA Panama|PE Peru|PF French Polynesia|PG Papua New Guinea|PH Philippines|PK Pakistan|PL Poland|PR Puerto Rico|PS Palestine|PT Portugal|PW Palau|PY Paraguay|QA Qatar|RO Romania|RS Serbia|RU Russia|RW Rwanda|SA Saudi Arabia|SB Solomon Islands|SC Seychelles|SD Sudan|SE Sweden|SG Singapore|SI Slovenia|SK Slovakia|SL Sierra Leone|SN Senegal|SO Somalia|SR Suriname|SS South Sudan|ST São Tomé|SV El Salvador|SY Syria|SZ Eswatini|TD Chad|TF French Southern Lands|TG Togo|TH Thailand|TJ Tajikistan|TL Timor-Leste|TM Turkmenistan|TN Tunisia|TO Tonga|TR Türkiye|TT Trinidad & Tobago|TV Tuvalu|TW Taiwan|TZ Tanzania|UA Ukraine|UG Uganda|US United States|UY Uruguay|UZ Uzbekistan|VE Venezuela|VN Vietnam|VU Vanuatu|WS Samoa|XK Kosovo|YE Yemen|ZA South Africa|ZM Zambia|ZW Zimbabwe".split("|");
-    for (var i = 0; i < list.length; i++) COUNTRY[list[i].slice(0, 2)] = list[i].slice(3);
-  })();
-  var LAND = (function () {   // unpack the dot-grid land mask from worldmap.js
-    var m = window.WORLD_MAP, rows = [];
-    if (!m) return null;
-    for (var r = 0; r < m.rows.length; r++) {
-      var hex = m.rows[r], bits = "";
-      for (var i = 0; i < hex.length; i++) bits += ("000" + parseInt(hex.charAt(i), 16).toString(2)).slice(-4);
-      rows.push(bits.slice(bits.length - m.cols));
-    }
-    return { step: m.step, top: m.top, cols: m.cols, rows: rows };
-  })();
-  var iss = store("issLast"), issTrack = store("issTrack") || [], issFixAt = 0, issWhere = iss && iss.where || "", issWhereAt = 0;
-  var issTrackAt = 0, issBusy = false;
-  function oceanName(lat, lon) {
-    if (lat <= -55) return "the Southern Ocean";
-    if (lat >= 66) return "the Arctic Ocean";
-    if (lon >= 20 && lon <= 147 && lat < 25 && !(lon > 100 && lat > -10)) return "the Indian Ocean";
-    if ((lon >= -70 && lon < 20) || (lat > 8 && lon >= -98 && lon < -70)) return "the Atlantic Ocean";
-    return "the Pacific Ocean";
-  }
-  function issNow() {   // live fix if fresh, else estimated from the saved orbit path
-    if (iss && Date.now() - issFixAt < 15000) return iss;
-    var t = Date.now() / 1000;
-    for (var i = 1; i < issTrack.length; i++) {
-      var a = issTrack[i - 1], b = issTrack[i];
-      if (t >= a.t && t <= b.t) {
-        var f = (t - a.t) / (b.t - a.t), dl = b.lon - a.lon;
-        if (dl > 180) dl -= 360; if (dl < -180) dl += 360;
-        var lon = a.lon + dl * f; if (lon > 180) lon -= 360; if (lon < -180) lon += 360;
-        return { lat: a.lat + (b.lat - a.lat) * f, lon: lon, alt: a.alt, vel: a.vel, sun: a.sun, slat: a.slat, slon: a.slon, est: true };
-      }
-    }
-    return null;
-  }
-  function issFetch() {
-    if (issBusy || !on("iss")) return;
-    issBusy = true;
-    getJSON(ISS_API, function (d) {
-      issBusy = false;
-      if (!d || d.latitude == null) { drawIss(); return; }
-      iss = { lat: d.latitude, lon: d.longitude, alt: d.altitude, vel: d.velocity, sun: d.visibility, slat: d.solar_lat, slon: d.solar_lon, where: issWhere };
-      issFixAt = Date.now();
-      drawIss();
-      if (Date.now() - issWhereAt > 30000) {   // which country / ocean it's over
-        issWhereAt = Date.now();
-        var lat = d.latitude, lon = d.longitude;
-        getJSON("https://api.wheretheiss.at/v1/coordinates/" + lat.toFixed(3) + "," + lon.toFixed(3), function (c) {
-          if (!c) return;
-          issWhere = c.country_code && c.country_code !== "??" ? (COUNTRY[c.country_code] || c.country_code) : oceanName(lat, lon);
-          iss.where = issWhere; store("issLast", iss); drawIss();
-        });
-      }
-      if (Date.now() - issTrackAt > 10 * 60000) issFetchTrack();
-    });
-  }
-  function issFetchTrack() {   // orbit path: 45 min back to 50 min ahead, every 5 min
-    issTrackAt = Date.now();
-    var now = Math.floor(Date.now() / 1000), a = [], b = [];
-    for (var k = -9; k <= 10; k++) (k < 1 ? a : b).push(now + k * 300);
-    var got = [], left = 2;
-    function done(d) {
-      if (d && d.length) for (var i = 0; i < d.length; i++)
-        got.push({ t: d[i].timestamp, lat: d[i].latitude, lon: d[i].longitude, alt: d[i].altitude, vel: d[i].velocity,
-          sun: d[i].visibility, slat: d[i].solar_lat, slon: d[i].solar_lon });
-      if (--left) return;
-      if (got.length < 10) return;
-      got.sort(function (x, y) { return x.t - y.t; });
-      issTrack = got; store("issTrack", got); drawIss();
-    }
-    getJSON(ISS_API + "/positions?units=kilometers&timestamps=" + a.join(","), done);
-    setTimeout(function () { getJSON(ISS_API + "/positions?units=kilometers&timestamps=" + b.join(","), done); }, 1200);
-  }
-  var issBg = null, issBgKey = "";
-  function drawIssDots(w, h, r, p) {   // land brighter on the day side, ocean faint
-    var c = document.createElement("canvas"); c.width = Math.round(w * r); c.height = Math.round(h * r);
-    var g = c.getContext("2d"), cell = w / LAND.cols, rad = Math.max(0.8, cell * 0.36), D = Math.PI / 180;
-    g.setTransform(r, 0, 0, r, 0, 0);
-    var top = LAND.top, step = LAND.step, sun = p && p.slat != null;
-    var sl = sun ? p.slat * D : 0, so = sun ? (p.slon > 180 ? p.slon - 360 : p.slon) : 0;
-    for (var y = 0; y < LAND.rows.length; y++) {
-      var lat = top - step / 2 - y * step, row = LAND.rows[y];
-      for (var x = 0; x < LAND.cols; x++) {
-        var lon = -180 + step / 2 + x * step, land = row.charAt(x) === "1", lit = 1;
-        if (sun) {
-          var e = Math.sin(lat * D) * Math.sin(sl) + Math.cos(lat * D) * Math.cos(sl) * Math.cos((lon - so) * D);
-          lit = e > 0.08 ? 1 : e < -0.08 ? 0 : (e + 0.08) / 0.16;
-        }
-        g.fillStyle = land ? (lit > 0.5 ? "rgba(150,175,215," + (0.45 + lit * 0.35) + ")" : "rgba(95,110,145," + (0.35 + lit * 0.3) + ")")
-                           : "rgba(120,140,180," + (0.07 + lit * 0.06) + ")";
-        g.beginPath(); g.arc((x + 0.5) * cell, (y + 0.5) * cell, land ? rad : rad * 0.7, 0, 6.2832); g.fill();
-      }
-    }
-    return c;
-  }
-  function setText(id, t) { var el = $(id); t = String(t); if (el.textContent !== t) el.textContent = t; }
-  function drawIss() {
-    if (!on("iss")) return;
-    var box = $("issBox"), cv = $("issMap"), bw = box.offsetWidth, bh = box.offsetHeight;
-    if (!bw || !bh || !LAND) return;
-    var aspect = LAND.cols / LAND.rows.length, w = Math.min(bw, bh * aspect), h = w / aspect;
-    var r = window.devicePixelRatio || 1;
-    if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) {
-      cv.width = Math.round(w * r); cv.height = Math.round(h * r);
-      cv.style.width = w + "px"; cv.style.height = h + "px";
-      cv.style.left = (bw - w) / 2 + "px"; cv.style.top = (bh - h) / 2 + "px";
-    }
-    var g = cv.getContext("2d"), p = issNow(), top = LAND.top, step = LAND.step;
-    function px(lon) { return (lon + 180) / 360 * w; }
-    function py(lat) { return (top - lat) / (LAND.rows.length * step) * h; }
-    // The dot map only changes as the day/night line moves, so redraw it rarely.
-    var key = cv.width + "x" + cv.height + ":" + (p && p.slat != null ? Math.round(p.slon) + "," + Math.round(p.slat) : "-");
-    if (key !== issBgKey) { issBgKey = key; issBg = drawIssDots(w, h, r, p); }
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, cv.width, cv.height);
-    g.drawImage(issBg, 0, 0);
-    g.setTransform(r, 0, 0, r, 0, 0);
-    // orbit path: past solid, future dashed
-    if (issTrack.length > 1) {
-      var nowT = Date.now() / 1000;
-      g.lineWidth = 1.5; g.lineCap = "round";
-      for (var i = 1; i < issTrack.length; i++) {
-        var a = issTrack[i - 1], b = issTrack[i];
-        if (Math.abs(b.lon - a.lon) > 180) continue;      // wraps around the map edge
-        var future = a.t >= nowT;
-        g.strokeStyle = future ? "rgba(214,184,255,.55)" : "rgba(127,182,255,.35)";
-        if (g.setLineDash) g.setLineDash(future ? [3, 4] : []);
-        g.beginPath(); g.moveTo(px(a.lon), py(a.lat)); g.lineTo(px(b.lon), py(b.lat)); g.stroke();
-      }
-      if (g.setLineDash) g.setLineDash([]);
-    }
-    // the station
-    var live = p && !p.est;
-    if (p) {
-      var sx = px(p.lon), sy = py(p.lat), pulse = (Date.now() % 2000) / 2000;
-      var grd = g.createRadialGradient(sx, sy, 0, sx, sy, 14);
-      grd.addColorStop(0, "rgba(255,255,255,.55)"); grd.addColorStop(1, "rgba(178,107,255,0)");
-      g.fillStyle = grd; g.beginPath(); g.arc(sx, sy, 14, 0, 6.2832); g.fill();
-      g.strokeStyle = "rgba(255,255,255," + (0.7 * (1 - pulse)) + ")"; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(sx, sy, 4 + pulse * 10, 0, 6.2832); g.stroke();
-      g.fillStyle = "#fff"; g.beginPath(); g.arc(sx, sy, 3.5, 0, 6.2832); g.fill();
-      setText("issOver", (p.est ? "Probably over " : "Over ") + (live && issWhere ? issWhere : oceanName(p.lat, p.lon)));
-      setText("issSpeed", Math.round(p.vel).toLocaleString("en-US"));
-      setText("issAlt", Math.round(p.alt));
-      setText("issPos", Math.abs(p.lat).toFixed(0) + "°" + (p.lat >= 0 ? "N" : "S") + " " + Math.abs(p.lon).toFixed(0) + "°" + (p.lon >= 0 ? "E" : "W"));
-      setText("issSun", p.sun === "eclipsed" ? "Night" : "Daylight");
-    } else {
-      setText("issOver", "Needs internet");
-    }
-    var lc = "iss-live" + (live ? "" : " off");
-    if ($("issLive").className !== lc) $("issLive").className = lc;
-    setText("issLive", live ? "LIVE" : "OFFLINE");
-  }
-  window.addEventListener("resize", drawIss);
 
   /* ---------- focus timer (kept in localStorage, so page reloads don't reset it) ---------- */
   var MODES = { focus: { mins: 25, label: "FOCUS", grad: "url(#gFocus)" }, brk: { mins: 5, label: "BREAK", grad: "url(#gBreak)" } };
@@ -1096,12 +920,12 @@
     el.className = el.className.replace(/\s*\bhide\b/g, "") + (vis ? "" : " hide");
   }
   function applyWidgets() {
-    show("wClock", on("clock")); show("wWeather", on("weather")); show("wIss", on("iss"));
+    show("wClock", on("clock")); show("wWeather", on("weather")); show("wStreet", on("street"));
     show("wScene", on("scene")); show("wTimer", on("timer"));
     show("wTodos", on("todos")); show("wWorld", on("world")); show("wQuote", on("quote"));
     show("bottomRow", on("world") || on("quote"));
     $("bottomRow").className = "bottom" + (on("world") && on("quote") ? "" : " solo") + (on("world") || on("quote") ? "" : " hide");
-    show("main", on("clock") || on("weather") || on("iss") || on("scene") || on("timer") || on("todos"));
+    show("main", on("clock") || on("weather") || on("street") || on("scene") || on("timer") || on("todos"));
   }
 
   function render() {
@@ -1110,12 +934,12 @@
     sizeCards();
     sizeTimer();
     drawScene();
-    drawIss();
+    streetTick();
     drawZones();
   }
 
   /* ---------- settings panel ---------- */
-  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["iss", "ISS tracker"], ["scene", "Live view / scene"],
+  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["street", "Street view"], ["scene", "Live view / scene"],
     ["timer", "Focus timer"], ["todos", "To-do list"], ["world", "Time-zone strip"], ["quote", "Quote of the day"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
@@ -1230,9 +1054,7 @@
   tick(); drawQuote(); timerTick(); render(); loadWeather();
   window.dashboardStarted = true;
   setInterval(tick, 1000);
-  setInterval(issFetch, 5000);             // position every 5 s
-  setInterval(function () { if (on("iss") && !$("night").className) drawIss(); }, 100);   // smooth pulse
-  issFetch();
+  setInterval(streetTick, 15000);
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
   window.addEventListener("online", function () { sceneShown = null; drawScene(); });
