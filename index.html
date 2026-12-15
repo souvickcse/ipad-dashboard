@@ -132,6 +132,13 @@
   .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .scene-name { position: absolute; left: 10px; bottom: 8px; font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: rgba(255,255,255,.75); background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 8px; }
+  .scene-card img.contain { object-fit: contain; }
+  .scene-name .live { color: #fff; font-weight: 700; margin-right: 6px; }
+  .scene-name .live:before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 4px; background: #ff4d5e;
+    margin-right: 5px; vertical-align: 1px; -webkit-animation: livePulse 2s infinite; animation: livePulse 2s infinite; }
+  .scene-name i { font-style: normal; opacity: .6; text-transform: none; letter-spacing: .02em; }
+  @-webkit-keyframes livePulse { 50% { opacity: .3; } }
+  @keyframes livePulse { 50% { opacity: .3; } }
 
   /* rotating photos */
   .photo-card { padding: 0; background: #0b0e13; }
@@ -305,8 +312,8 @@
       <div id="photoBy"></div>
     </div>
     <div class="card scene-card wide" id="wScene">
-      <img id="sceneImg" src="scenes/aquarium.gif" alt="">
-      <div class="scene-name" id="sceneName">Aquarium</div>
+      <img id="sceneImg" alt="">
+      <div class="scene-name" id="sceneName"></div>
     </div>
     <div class="card timer-card" id="wTimer">
       <div class="ring" id="ring">
@@ -355,7 +362,7 @@
   </div>
   <div class="set-title">Scene &amp; photos</div>
   <div class="set-sec">
-    <div class="set-row"><span>Animated scene</span><select id="setScene"></select></div>
+    <div class="set-row"><span>Scene</span><select id="setScene"></select></div>
     <div class="set-row"><span>New photo every</span><select id="setPhotoEvery"></select></div>
   </div>
   <div class="set-title">Night mode</div>
@@ -555,21 +562,94 @@
     todos = keep; saveTodos();
   });
 
-  /* ---------- animated scenes ---------- */
+  /* ---------- scene card: live views, or pixel-art scenes ---------- */
   var SCENES = [["aquarium", "Aquarium"], ["fireplace", "Fireplace"], ["rain", "Rainy window"], ["city", "Night city"]];
-  var sceneManual = null, sceneManualUntil = 0, sceneShown = null;
-  function drawScene() {
-    var pick = state.scene || "rotate", idx = 0;
-    if (sceneManual !== null && Date.now() < sceneManualUntil) idx = sceneManual;
-    else if (pick === "rotate") idx = Math.floor(Date.now() / 600000) % SCENES.length;   // new scene every 10 min
-    else for (var i = 0; i < SCENES.length; i++) if (SCENES[i][0] === pick) idx = i;
-    if (idx === sceneShown) return;
-    sceneShown = idx;
-    $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
-    $("sceneName").textContent = SCENES[idx][1];
+  function fw(cam) { return "https://www.foto-webcam.eu/webcam/" + cam + "/current/816.jpg"; }
+  // Live views: still pictures that the source updates every ~10 minutes.
+  var LIVE = [
+    { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true },
+    { id: "earth-americas", name: "Earth over the Americas", credit: "NOAA GOES", sat: true,
+      url: "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/678x678.jpg" },
+    { id: "zugspitze", name: "Zugspitze, Germany", credit: "foto-webcam.eu", tz: "Europe/Berlin", url: fw("zugspitze"), day: true },
+    { id: "kitzsteinhorn", name: "Kitzsteinhorn, Austria", credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw("kitzsteinhorn"), day: true },
+    { id: "salzburg", name: "Salzburg, Austria", credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw("salzburg") },
+    { id: "muenchen", name: "Munich, Germany", credit: "foto-webcam.eu", tz: "Europe/Berlin", url: fw("muenchen") },
+    { id: "wien", name: "Vienna, Austria", credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw("wien") }
+  ];
+  function camHour(tz) {
+    try { return +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).format(new Date()) % 24; } catch (e) { return 12; }
   }
-  $("wScene").addEventListener("click", function () {   // tap for the next scene
-    sceneManual = ((sceneShown || 0) + 1) % SCENES.length;
+  function camTime(tz) {
+    try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date()); } catch (e) { return ""; }
+  }
+  function liveChoices() {    // mountains only in daylight there; Earth and city views any time
+    var out = [];
+    for (var i = 0; i < LIVE.length; i++) {
+      var h = LIVE[i].tz ? camHour(LIVE[i].tz) : 12;
+      if (!LIVE[i].day || (h >= 8 && h < 17)) out.push(LIVE[i]);
+    }
+    return out;
+  }
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function himawariUrl(back) {   // the satellite publishes ~30 min late, in 10-minute steps
+    var t = new Date(Math.floor((Date.now() - (40 + back * 10) * 60000) / 600000) * 600000);
+    return { t: t, url: "https://himawari8-dl.nict.go.jp/himawari8/img/D531106/1d/550/" + t.getUTCFullYear() + "/" +
+      pad2(t.getUTCMonth() + 1) + "/" + pad2(t.getUTCDate()) + "/" + pad2(t.getUTCHours()) + pad2(t.getUTCMinutes()) + "00_0_0.png" };
+  }
+  var sceneManual = null, sceneManualUntil = 0, sceneShown = null, sceneLoadedAt = 0, liveLoading = null;
+  function pickScene() {
+    var pick = state.scene || "rotate", slot = Math.floor(Date.now() / 600000), i;   // a new view every 10 min
+    if (sceneManual !== null && Date.now() < sceneManualUntil) return sceneManual;
+    if (pick === "rotate") { var ch = liveChoices(); return { live: ch[slot % ch.length] }; }
+    if (pick === "pixel") return { pixel: slot % SCENES.length };
+    for (i = 0; i < LIVE.length; i++) if (LIVE[i].id === pick) return { live: LIVE[i] };
+    for (i = 0; i < SCENES.length; i++) if (SCENES[i][0] === pick) return { pixel: i };
+    return { pixel: 0 };
+  }
+  function showPixel(idx, note) {
+    $("sceneImg").className = "";
+    $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
+    $("sceneName").innerHTML = esc(SCENES[idx][1]) + (note ? ' <i>· ' + esc(note) + '</i>' : '');
+  }
+  function showLive(cam, back) {
+    var h = cam.sat && !cam.url ? himawariUrl(back || 0) : null;
+    var url = h ? h.url : cam.url + "?t=" + Math.floor(Date.now() / 120000);   // skip the browser's cached copy
+    var img = new Image();
+    liveLoading = img;
+    img.onload = function () {
+      if (liveLoading !== img) return;
+      if (h && img.width < 100) { img.onerror(); return; }
+      $("sceneImg").className = cam.sat ? "contain" : "";
+      $("sceneImg").src = url;
+      var when = h ? ago(h.t.getTime()) : cam.tz ? camTime(cam.tz) + " there" : "";
+      $("sceneName").innerHTML = '<span class="live">Live</span>' + esc(cam.name) + ' <i>· ' + esc(when ? when + " · " : "") + esc(cam.credit) + '</i>';
+      sceneLoadedAt = Date.now();
+    };
+    img.onerror = function () {
+      if (liveLoading !== img) return;
+      if (h && (back || 0) < 3) { showLive(cam, (back || 0) + 1); return; }   // that satellite frame isn't up yet
+      showPixel(Math.floor(Date.now() / 600000) % SCENES.length, "live view needs internet");
+      sceneLoadedAt = Date.now();
+    };
+    img.src = url;
+  }
+  function drawScene() {
+    if (!on("scene")) return;
+    var sc = pickScene(), key = sc.live ? "live:" + sc.live.id : "pixel:" + sc.pixel;
+    // Live pictures refresh every 2 minutes; otherwise only redraw when the choice changes.
+    if (key === sceneShown && !(sc.live && Date.now() - sceneLoadedAt > 120000)) return;
+    sceneShown = key;
+    if (sc.live) showLive(sc.live); else { liveLoading = null; showPixel(sc.pixel); }
+  }
+  $("wScene").addEventListener("click", function () {   // tap for the next view
+    var pick = state.scene || "rotate", list, i, cur = sceneShown;
+    if (pick === "rotate" || /^live:/.test(cur)) {
+      list = liveChoices();
+      for (i = 0; i < list.length; i++) if ("live:" + list[i].id === cur) break;
+      sceneManual = { live: list[(i + 1) % list.length] };
+    } else {
+      sceneManual = { pixel: ((+String(cur).split(":")[1] || 0) + 1) % SCENES.length };
+    }
     sceneManualUntil = Date.now() + 30 * 60000;
     drawScene();
   });
@@ -830,7 +910,7 @@
   }
 
   /* ---------- settings panel ---------- */
-  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["photos", "Photos"], ["scene", "Animated scene"],
+  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["photos", "Photos"], ["scene", "Live view / scene"],
     ["timer", "Focus timer"], ["todos", "To-do list"], ["world", "Time-zone strip"], ["quote", "Quote of the day"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
@@ -838,7 +918,10 @@
     ["America/Los_Angeles", "PST", "Pacific Time (US)"], ["Europe/London", "GMT", "London"],
     ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
     ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
-  var SCENE_NAMES = [["rotate", "Change every 10 minutes"], ["aquarium", "Aquarium"], ["fireplace", "Fireplace"], ["rain", "Rainy window"], ["city", "Night city"]];
+  var SCENE_NAMES = [["rotate", "Live views (change every 10 min)"]];
+  for (var li = 0; li < LIVE.length; li++) SCENE_NAMES.push([LIVE[li].id, "Live · " + LIVE[li].name]);
+  SCENE_NAMES.push(["pixel", "Pixel art (change every 10 min)"], ["aquarium", "Pixel art · Aquarium"], ["fireplace", "Pixel art · Fireplace"],
+    ["rain", "Pixel art · Rainy window"], ["city", "Pixel art · Night city"]);
   function hourName(h) { return (h % 12 || 12) + " " + (h < 12 ? "AM" : "PM"); }
   function fillSelect(id, items, value) {
     var html = "";
@@ -947,6 +1030,7 @@
   setInterval(photoTick, 15000);
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
+  window.addEventListener("online", function () { sceneShown = null; drawScene(); });
   // Look for a new version of the page every hour (needs internet).
   setInterval(function () { try { if (window.applicationCache && window.applicationCache.status !== 0) window.applicationCache.update(); } catch (e) {} }, 3600000);
 })();
