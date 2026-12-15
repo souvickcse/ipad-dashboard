@@ -3,7 +3,7 @@
 A single-page dashboard for an old iPad (iOS 12 Safari, ES5 only). No server and no Mac needed:
 
 - Clock, weather (Open-Meteo, no API key), random street views (Panoramax), live views (Himawari / GOES satellites, foto-webcam.eu cams) or pixel-art scenes, focus timer,
-  to-do list, time-zone strip and quote of the day.
+  to-do list, time-zone strip and 
 - Settings (⚙ bottom-right) are saved on the iPad.
 - Works offline: the page uses an AppCache manifest (`offline.appcache`), the offline cache
   iOS 12 supports. Weather shows the last forecast until there's internet again.

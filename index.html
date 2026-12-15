@@ -46,6 +46,7 @@
     grid-auto-rows: minmax(0, 1fr); grid-auto-flow: row dense; grid-gap: 10px; }
   .main > .card { min-height: 0; overflow: hidden; }
   .wide { grid-column: span 2; }
+  .full { grid-column: 1 / -1; }
   .card { background: #171c24; border-radius: 14px; padding: 10px 14px; position: relative; }
   .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8a96a8; margin-bottom: 6px; }
   .muted { color: #8a96a8; }
@@ -161,30 +162,30 @@
   #streetMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
   #streetName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* focus timer: tap the ring to start / pause */
-  .timer-card { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px;
-    background-image: radial-gradient(circle at 50% 45%, rgba(79,156,249,.14), transparent 62%); }
-  .timer-card.brk { background-image: radial-gradient(circle at 50% 45%, rgba(72,214,160,.14), transparent 62%); }
-  .ring { position: relative; width: 150px; height: 150px; flex: none; cursor: pointer; }
+  /* timers (bottom row): tap the ring to start / pause */
+  .timers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 10px; min-width: 0; }
+  .timers.one { grid-template-columns: minmax(0, 1fr); }
+  .timer-card { display: flex; align-items: center; justify-content: center; padding: 6px; min-width: 0; overflow: hidden;
+    background-image: radial-gradient(circle at 50% 50%, rgba(79,156,249,.14), transparent 65%);
+    -ms-touch-action: manipulation; touch-action: manipulation; }
+  .timer-card.brk { background-image: radial-gradient(circle at 50% 50%, rgba(72,214,160,.14), transparent 65%); }
+  .timer-card.t2 { background-image: radial-gradient(circle at 50% 50%, rgba(255,146,84,.13), transparent 65%); }
+  .ring { position: relative; width: 90px; height: 90px; flex: none; cursor: pointer; }
   .ring svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     -webkit-transform: rotate(-90deg); transform: rotate(-90deg); }
   .ring-text { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center;
     justify-content: center; flex-direction: column; }
-  #timerMode { font-size: 11px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; }
-  .brk #timerMode { color: #6fe0b4; }
-  #timerTime { font-size: 36px; font-weight: 200; line-height: 1.1; letter-spacing: -1px;
+  .t-mode { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: #7fb6ff; }
+  .brk .t-mode { color: #6fe0b4; }
+  .t2 .t-mode { color: #ffb37f; }
+  .t-time { font-size: 22px; font-weight: 200; line-height: 1.1; letter-spacing: -.5px;
     background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .paused #timerTime { opacity: .5; }
+  .t2 .t-time { background-image: -webkit-linear-gradient(left, #ffffff, #ffd9b8 60%, #ffb8c9); }
+  .paused .t-time { opacity: .5; }
   .running .ring { -webkit-animation: breathe 3s ease-in-out infinite; animation: breathe 3s ease-in-out infinite; }
-  @-webkit-keyframes breathe { 50% { -webkit-transform: scale(1.025); } }
-  @keyframes breathe { 50% { transform: scale(1.025); } }
-  .timer-card { -ms-touch-action: manipulation; touch-action: manipulation; }
-  .tdots { display: flex; margin-top: 10px; }
-  .tdots i { width: 7px; height: 7px; border-radius: 4px; margin: 0 4px; background: #343d4d;
-    -webkit-transition: width .25s, background .25s; transition: width .25s, background .25s; }
-  .tdots i.on { width: 20px; background: -webkit-linear-gradient(left, #4f9cf9, #b26bff); }
-  .brk .tdots i.on { background: -webkit-linear-gradient(left, #48d6a0, #4fb8f9); }
+  @-webkit-keyframes breathe { 50% { -webkit-transform: scale(1.03); } }
+  @keyframes breathe { 50% { transform: scale(1.03); } }
   .timer-card.done { -webkit-animation: flash 1s 4; animation: flash 1s 4; }
   @-webkit-keyframes flash { 50% { background-color: #24406e; } }
   @keyframes flash { 50% { background-color: #24406e; } }
@@ -230,19 +231,10 @@
   .tz-now-line:before { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 4px;
     background: #fff; box-shadow: 0 0 8px #c49bff; }
 
-  /* quote */
-  /* bottom row: strip takes 2 of the 3 grid columns, the quote the third */
+  /* bottom row: strip takes 2 of the 3 grid columns, the two timers the third */
   .bottom { flex: none; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-gap: 10px; }
   .bottom.solo { grid-template-columns: minmax(0, 1fr); }
   .bottom > .card { min-width: 0; overflow: hidden; }
-  .quote { display: flex; flex-direction: column; justify-content: center; padding: 10px 16px;
-    background-image: radial-gradient(circle at 0% 0%, rgba(178,107,255,.16), transparent 60%); min-width: 0; }
-  .quote-mark { font-size: 40px; line-height: 20px; height: 18px; font-family: Georgia, serif; color: #8f7ad8; }
-  .quote-text { font-size: 13px; line-height: 1.35; color: #e8ecf1; font-style: italic; overflow: hidden;
-    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
-  .quote-by { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #8a96a8; margin-top: 5px; }
-  .solo .quote { text-align: center; }
-  .solo .quote-mark { display: none; }
 
 
 
@@ -328,25 +320,10 @@
       <img id="streetImg" alt="">
       <div class="scene-name" id="streetName" style="display:none"></div>
     </div>
-    <div class="card scene-card wide" id="wScene">
+    <div class="card scene-card full" id="wScene">
       <img id="sceneImg" alt="">
       <video id="sceneVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="scene-name" id="sceneName"></div>
-    </div>
-    <div class="card timer-card" id="wTimer">
-      <div class="ring" id="ring">
-        <svg viewBox="0 0 120 120">
-          <defs>
-            <linearGradient id="gFocus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient>
-            <linearGradient id="gBreak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#48d6a0"/><stop offset="1" stop-color="#4fb8f9"/></linearGradient>
-          </defs>
-          <circle cx="60" cy="60" r="52" fill="none" stroke="#232a36" stroke-width="7"/>
-          <circle id="ringFg" cx="60" cy="60" r="52" fill="none" stroke="url(#gFocus)" stroke-width="7"
-                  stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
-        </svg>
-        <div class="ring-text"><div id="timerMode">FOCUS</div><div id="timerTime">25:00</div></div>
-      </div>
-      <div class="tdots"><i data-m="focus"></i><i data-m="brk"></i></div>
     </div>
     <div class="card todo-card wide" id="wTodos">
       <div class="label">To-do <span class="muted" style="float:right;text-transform:none;letter-spacing:0" id="clearDone">clear done</span></div>
@@ -357,7 +334,33 @@
 
   <div class="bottom" id="bottomRow">
     <div class="card tz-card" id="wWorld"><div class="tz" id="tz"></div></div>
-    <div class="card quote" id="wQuote"></div>
+    <div class="timers" id="wTimers">
+      <svg width="0" height="0" style="position:absolute"><defs>
+        <linearGradient id="gFocus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient>
+        <linearGradient id="gBreak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#48d6a0"/><stop offset="1" stop-color="#4fb8f9"/></linearGradient>
+        <linearGradient id="gTimer" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDB833"/><stop offset="1" stop-color="#FF6B8B"/></linearGradient>
+      </defs></svg>
+      <div class="card timer-card" id="wTimer">
+      <div class="ring">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#232a36" stroke-width="8"/>
+          <circle class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="url(#gFocus)" stroke-width="8"
+                  stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+        </svg>
+        <div class="ring-text"><div class="t-mode">FOCUS</div><div class="t-time">25:00</div></div>
+      </div>
+      </div>
+      <div class="card timer-card t2" id="wTimer2">
+      <div class="ring">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#232a36" stroke-width="8"/>
+          <circle class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="url(#gTimer)" stroke-width="8"
+                  stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
+        </svg>
+        <div class="ring-text"><div class="t-mode">TIMER</div><div class="t-time">10:00</div></div>
+      </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -402,7 +405,7 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, street: true, scene: true, timer: true, todos: false, world: true, quote: true },
+    widgets: { clock: true, weather: true, street: true, scene: true, timer: true, timer2: true, todos: false, world: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3,
@@ -426,6 +429,7 @@
     if (s.scene === "street") s.scene = "rotate";             // street view moved out of the scene card
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
+    delete out.widgets.quote;                                 // the quote card was removed
     return out;
   }
   var state;
@@ -916,112 +920,92 @@
   });
 
 
-  /* ---------- focus timer (kept in localStorage, so page reloads don't reset it) ---------- */
+  /* ---------- timers (kept in localStorage, so page reloads don't reset them) ----------
+     Focus: 25 min focus / 5 min break, swipe to switch.  Timer: a plain countdown, swipe to change its length.
+     Both: tap = start / pause, double-tap = reset. */
+  var TIMER2_MINS = [1, 3, 5, 10, 15, 20, 30, 45, 60];
+  function makeTimer(cardId, key, cfg) {
+    var card = $(cardId), T = store(key) || cfg.init(), flashUntil = 0;
+    if (!cfg.valid(T)) T = cfg.init();
+    function save() { store(key, T); }
+    function left() { return T.endAt ? Math.max(0, T.endAt - Date.now()) : T.left; }
+    function tick() {
+      var l = left(), total = cfg.total(T);
+      if (T.endAt && l === 0) {           // finished: flash, then move on
+        T.endAt = null; cfg.finish(T); save();
+        flashUntil = Date.now() + 4200;
+        l = T.left; total = cfg.total(T);
+      }
+      var secs = Math.ceil(l / 1000), started = l < total;
+      card.querySelector(".t-time").textContent = (secs >= 3600 ? Math.floor(secs / 3600) + ":" + pad(Math.floor(secs / 60) % 60) : Math.floor(secs / 60)) + ":" + pad(secs % 60);
+      card.querySelector(".t-mode").textContent = cfg.label(T);
+      var fg = card.querySelector(".ring-fg");
+      fg.setAttribute("stroke", cfg.grad(T));
+      fg.setAttribute("stroke-dashoffset", (326.7 * (1 - l / total)).toFixed(1));
+      var cls = card.className.replace(/\s*\b(running|paused|brk|done)\b/g, "");
+      card.className = cls + (T.endAt ? " running" : (started ? " paused" : "")) + (cfg.brk && cfg.brk(T) ? " brk" : "") + (Date.now() < flashUntil ? " done" : "");
+    }
+    function toggle() {
+      if (T.endAt) { T.left = left(); T.endAt = null; } else { T.endAt = Date.now() + left(); }
+      save(); tick();
+    }
+    function reset() { T.endAt = null; T.left = cfg.total(T); save(); tick(); }
+    function swipe(dir) { cfg.swipe(T, dir); T.endAt = null; T.left = cfg.total(T); save(); tick(); }
+    function size() {   // the ring fills the card
+      var sz = Math.max(60, Math.min(card.clientWidth - 12, card.clientHeight - 12));
+      var r = card.querySelector(".ring"); r.style.width = r.style.height = sz + "px";
+      card.querySelector(".t-time").style.fontSize = Math.round(sz * 0.24) + "px";
+      card.querySelector(".t-mode").style.fontSize = Math.max(8, Math.round(sz * 0.085)) + "px";
+    }
+    var tapT = null, lastTap = 0, sx = null, sy = 0, swiped = false;
+    card.addEventListener("touchstart", function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; swiped = false; });
+    card.addEventListener("touchend", function (e) {
+      if (sx === null) return;
+      var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; swipe(dx < 0 ? 1 : -1); }
+    });
+    card.addEventListener("click", function () {
+      if (swiped) { swiped = false; return; }
+      var now = Date.now();
+      if (now - lastTap < 320) { clearTimeout(tapT); lastTap = 0; reset(); return; }   // second tap: reset
+      lastTap = now;
+      tapT = setTimeout(toggle, 320);
+    });
+    card.addEventListener("dblclick", function (e) { e.preventDefault(); });
+    return { tick: tick, size: size, swipe: swipe };
+  }
   var MODES = { focus: { mins: 25, label: "FOCUS", grad: "url(#gFocus)" }, brk: { mins: 5, label: "BREAK", grad: "url(#gBreak)" } };
-  var T = store("timer") || { mode: "focus", endAt: null, left: 25 * 60000 };
-  if (!MODES[T.mode]) T = { mode: "focus", endAt: null, left: 25 * 60000 };
-  var timerFlashUntil = 0;
-  function timerSave() { store("timer", T); }
-  function timerLeft() { return T.endAt ? Math.max(0, T.endAt - Date.now()) : T.left; }
-  function timerTick() {
-    var m = MODES[T.mode], left = timerLeft(), total = m.mins * 60000;
-    if (T.endAt && left === 0) {           // finished: flash, then switch mode
-      T.endAt = null;
-      var next = T.mode === "focus" ? "brk" : "focus";
+  var focusT = makeTimer("wTimer", "timer", {
+    init: function () { return { mode: "focus", endAt: null, left: 25 * 60000 }; },
+    valid: function (T) { return !!MODES[T.mode]; },
+    total: function (T) { return MODES[T.mode].mins * 60000; },
+    label: function (T) { return MODES[T.mode].label; },
+    grad: function (T) { return MODES[T.mode].grad; },
+    brk: function (T) { return T.mode === "brk"; },
+    finish: function (T) {
       toast(T.mode === "focus" ? "Focus done! Take a 5-minute break ☕" : "Break over: back to focus 💪");
-      T.mode = next; T.left = MODES[next].mins * 60000; timerSave();
-      timerFlashUntil = Date.now() + 4200;
-      m = MODES[T.mode]; left = T.left; total = m.mins * 60000;
+      T.mode = T.mode === "focus" ? "brk" : "focus"; T.left = MODES[T.mode].mins * 60000;
+    },
+    swipe: function (T) { T.mode = T.mode === "focus" ? "brk" : "focus"; }
+  });
+  var plainT = makeTimer("wTimer2", "timer2", {
+    init: function () { return { mins: 10, endAt: null, left: 10 * 60000 }; },
+    valid: function (T) { return T.mins > 0; },
+    total: function (T) { return T.mins * 60000; },
+    label: function (T) { return "TIMER"; },
+    grad: function () { return "url(#gTimer)"; },
+    finish: function (T) { toast("⏰ " + T.mins + "-minute timer done"); T.left = T.mins * 60000; },
+    swipe: function (T, dir) {   // swipe left = longer, right = shorter
+      var i = TIMER2_MINS.indexOf(T.mins); if (i < 0) i = 3;
+      T.mins = TIMER2_MINS[Math.max(0, Math.min(TIMER2_MINS.length - 1, i + dir))];
     }
-    var secs = Math.ceil(left / 1000), started = left < total;
-    $("timerTime").textContent = Math.floor(secs / 60) + ":" + pad(secs % 60);
-    $("timerMode").textContent = m.label;
-    var fg = $("ringFg");
-    fg.setAttribute("stroke", m.grad);
-    fg.setAttribute("stroke-dashoffset", (326.7 * (1 - left / total)).toFixed(1));
-    var dots = $("wTimer").querySelectorAll(".tdots i");
-    for (var i = 0; i < dots.length; i++) dots[i].className = dots[i].getAttribute("data-m") === T.mode ? "on" : "";
-    var card = $("wTimer"), cls = card.className.replace(/\s*\b(running|paused|brk|done)\b/g, "");
-    card.className = cls + (T.endAt ? " running" : (started ? " paused" : "")) + (T.mode === "brk" ? " brk" : "") + (Date.now() < timerFlashUntil ? " done" : "");
-  }
-  function sizeTimer() {   // ring fills the card
-    var card = $("wTimer"), size = Math.max(90, Math.min(card.clientWidth - 24, card.clientHeight - 40));
-    var r = $("ring"); r.style.width = r.style.height = size + "px";
-    $("timerTime").style.fontSize = Math.round(size * 0.25) + "px";
-    $("timerMode").style.fontSize = Math.max(9, Math.round(size * 0.065)) + "px";
-  }
+  });
+  function timerTick() { focusT.tick(); plainT.tick(); }
+  function sizeTimer() { focusT.size(); plainT.size(); }
   window.addEventListener("resize", sizeTimer);
-  // Gestures on the whole card: tap = start/pause, double-tap = reset,
-  // swipe left/right = switch between Focus and Break.
-  var tapTimer = null, lastTap = 0, swipeX = null, swipeY = 0, swiped = false;
-  function timerToggle() {
-    if (T.endAt) { T.left = timerLeft(); T.endAt = null; } else { T.endAt = Date.now() + timerLeft(); }
-    timerSave(); timerTick();
-  }
-  function timerReset() { T.endAt = null; T.left = MODES[T.mode].mins * 60000; timerSave(); timerTick(); }
-  function timerSwitch() {
-    T.mode = T.mode === "focus" ? "brk" : "focus"; T.endAt = null; T.left = MODES[T.mode].mins * 60000; timerSave(); timerTick();
-  }
-  var wT = $("wTimer");
-  wT.addEventListener("touchstart", function (e) {
-    var t = e.touches[0]; swipeX = t.clientX; swipeY = t.clientY; swiped = false;
-  });
-  wT.addEventListener("touchend", function (e) {
-    if (swipeX === null) return;
-    var t = e.changedTouches[0], dx = t.clientX - swipeX, dy = t.clientY - swipeY;
-    swipeX = null;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; timerSwitch(); }
-  });
-  wT.addEventListener("click", function () {
-    if (swiped) { swiped = false; return; }
-    var now = Date.now();
-    if (now - lastTap < 320) {              // second tap: reset instead of toggling
-      clearTimeout(tapTimer); lastTap = 0; timerReset(); return;
-    }
-    lastTap = now;
-    tapTimer = setTimeout(timerToggle, 320);
-  });
-  wT.addEventListener("dblclick", function (e) { e.preventDefault(); });
-  window.timerSwitch = timerSwitch;   // for testing
+  window.timerSwitch = function () { focusT.swipe(1); };   // for testing
 
-  /* ---------- quote of the day ---------- */
-  var QUOTES = [
-    ["Where the mind is without fear and the head is held high.", "Rabindranath Tagore"],
-    ["Arise, awake, and stop not till the goal is reached.", "Swami Vivekananda"],
-    ["The journey of a thousand miles begins with one step.", "Lao Tzu"],
-    ["It does not matter how slowly you go as long as you do not stop.", "Confucius"],
-    ["We suffer more often in imagination than in reality.", "Seneca"],
-    ["The happiness of your life depends upon the quality of your thoughts.", "Marcus Aurelius"],
-    ["Well done is better than well said.", "Benjamin Franklin"],
-    ["Simplicity is the ultimate sophistication.", "Leonardo da Vinci"],
-    ["Quality is not an act, it is a habit.", "Aristotle"],
-    ["Be the change that you wish to see in the world.", "Mahatma Gandhi"],
-    ["The secret of getting ahead is getting started.", "Mark Twain"],
-    ["Imagination is more important than knowledge.", "Albert Einstein"],
-    ["Genius is one percent inspiration and ninety-nine percent perspiration.", "Thomas Edison"],
-    ["Go confidently in the direction of your dreams.", "Henry David Thoreau"],
-    ["Do not go where the path may lead; go where there is no path and leave a trail.", "Ralph Waldo Emerson"],
-    ["Faith is the bird that feels the light when the dawn is still dark.", "Rabindranath Tagore"],
-    ["Take up one idea. Make that one idea your life.", "Swami Vivekananda"],
-    ["Knowing yourself is the beginning of all wisdom.", "Aristotle"],
-    ["Luck is what happens when preparation meets opportunity.", "Seneca"],
-    ["Waste no more time arguing what a good man should be. Be one.", "Marcus Aurelius"],
-    ["An investment in knowledge pays the best interest.", "Benjamin Franklin"],
-    ["Nature does not hurry, yet everything is accomplished.", "Lao Tzu"],
-    ["Our greatest glory is not in never falling, but in rising every time we fall.", "Confucius"],
-    ["Life is like riding a bicycle. To keep your balance you must keep moving.", "Albert Einstein"],
-    ["I have not failed. I've just found 10,000 ways that won't work.", "Thomas Edison"],
-    ["Learning never exhausts the mind.", "Leonardo da Vinci"],
-    ["You cannot cross the sea merely by standing and staring at the water.", "Rabindranath Tagore"],
-    ["Strength is life, weakness is death.", "Swami Vivekananda"],
-    ["Whatever you are, be a good one.", "Abraham Lincoln"],
-    ["The best way out is always through.", "Robert Frost"]
-  ];
-  function drawQuote() {
-    var day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
-    var q = QUOTES[day % QUOTES.length];
-    $("wQuote").innerHTML = '<div class="quote-mark">“</div><div class="quote-text">' + esc(q[0]) + '</div><div class="quote-by">' + esc(q[1]) + '</div>';
-  }
 
   /* ---------- time-zone strip (like a world-time planner) ---------- */
   var FMT = {};
@@ -1135,11 +1119,12 @@
   }
   function applyWidgets() {
     show("wClock", on("clock")); show("wWeather", on("weather")); show("wStreet", on("street"));
-    show("wScene", on("scene")); show("wTimer", on("timer"));
-    show("wTodos", on("todos")); show("wWorld", on("world")); show("wQuote", on("quote"));
-    show("bottomRow", on("world") || on("quote"));
-    $("bottomRow").className = "bottom" + (on("world") && on("quote") ? "" : " solo") + (on("world") || on("quote") ? "" : " hide");
-    show("main", on("clock") || on("weather") || on("street") || on("scene") || on("timer") || on("todos"));
+    show("wScene", on("scene")); show("wTimer", on("timer")); show("wTimer2", on("timer2"));
+    show("wTodos", on("todos")); show("wWorld", on("world"));
+    var timers = on("timer") || on("timer2");
+    $("wTimers").className = "timers" + (on("timer") && on("timer2") ? "" : " one") + (timers ? "" : " hide");
+    $("bottomRow").className = "bottom" + (on("world") && timers ? "" : " solo") + (on("world") || timers ? "" : " hide");
+    show("main", on("clock") || on("weather") || on("street") || on("scene") || on("todos"));
   }
 
   function render() {
@@ -1154,7 +1139,7 @@
 
   /* ---------- settings panel ---------- */
   var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["street", "Street view"], ["scene", "Live view / scene"],
-    ["timer", "Focus timer"], ["todos", "To-do list"], ["world", "Time-zone strip"], ["quote", "Quote of the day"]];
+    ["timer", "Focus timer"], ["timer2", "Timer"], ["todos", "To-do list"], ["world", "Time-zone strip"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
     ["America/Chicago", "CST", "Central Time (US)"], ["America/Denver", "MST", "Mountain Time (US)"],
@@ -1264,12 +1249,12 @@
   if (savedWx && savedWx.current && savedWx.place === state.city.name) { lastWx = savedWx; drawWeather(); }
   else { $("city").textContent = state.city.name; }
 
-  tick(); drawQuote(); timerTick(); render(); loadWeather();
+  tick(); timerTick(); render(); loadWeather();
   window.dashboardStarted = true;
   setInterval(tick, 1000);
   setInterval(streetTick, 15000);
   setInterval(loadWeather, 15 * 60 * 1000);
-  setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
+  setInterval(function () { drawZones(); drawScene(); }, 30000);
   window.addEventListener("online", function () { sceneShown = null; drawScene(); });
   setInterval(videoWatch, 10000);
   // Look for a new version of the page every hour (needs internet).
