@@ -585,7 +585,26 @@
   var SCENES = [["aquarium", "Aquarium"], ["fireplace", "Fireplace"], ["rain", "Rainy window"], ["city", "Night city"]];
   function fw(cam) { return "https://www.foto-webcam.eu/webcam/" + cam + "/current/816.jpg"; }
   // Live views: still pictures that the source updates every ~10 minutes.
+  // Places with lots of street-level photos; a random spot near one is picked each time.
+  var STREET_PLACES = [
+    ["Tokyo", "Japan", 35.68, 139.76], ["Kyoto", "Japan", 35.01, 135.77], ["Seoul", "South Korea", 37.57, 126.98],
+    ["Singapore", "Singapore", 1.29, 103.85], ["Bangkok", "Thailand", 13.75, 100.5], ["Kolkata", "India", 22.57, 88.36],
+    ["Mumbai", "India", 19.07, 72.88], ["Bengaluru", "India", 12.97, 77.59], ["Delhi", "India", 28.63, 77.22],
+    ["Dubai", "UAE", 25.2, 55.27], ["Istanbul", "Türkiye", 41.01, 28.98], ["Athens", "Greece", 37.98, 23.73],
+    ["Rome", "Italy", 41.9, 12.49], ["Venice", "Italy", 45.44, 12.33], ["Barcelona", "Spain", 41.39, 2.17],
+    ["Lisbon", "Portugal", 38.72, -9.14], ["Paris", "France", 48.86, 2.35], ["Amsterdam", "Netherlands", 52.37, 4.9],
+    ["London", "United Kingdom", 51.51, -0.13], ["Edinburgh", "United Kingdom", 55.95, -3.19], ["Berlin", "Germany", 52.52, 13.4],
+    ["Munich", "Germany", 48.14, 11.58], ["Prague", "Czechia", 50.08, 14.42], ["Vienna", "Austria", 48.21, 16.37],
+    ["Copenhagen", "Denmark", 55.68, 12.57], ["Stockholm", "Sweden", 59.33, 18.07], ["Oslo", "Norway", 59.91, 10.75],
+    ["Reykjavík", "Iceland", 64.15, -21.94], ["Zürich", "Switzerland", 47.37, 8.54], ["New York", "United States", 40.75, -73.99],
+    ["San Francisco", "United States", 37.78, -122.42], ["Chicago", "United States", 41.88, -87.63],
+    ["Seattle", "United States", 47.61, -122.33], ["Boston", "United States", 42.36, -71.06], ["Toronto", "Canada", 43.65, -79.38],
+    ["Vancouver", "Canada", 49.28, -123.12], ["Mexico City", "Mexico", 19.43, -99.13], ["Rio de Janeiro", "Brazil", -22.91, -43.18],
+    ["Buenos Aires", "Argentina", -34.6, -58.38], ["Cape Town", "South Africa", -33.92, 18.42], ["Sydney", "Australia", -33.87, 151.21],
+    ["Melbourne", "Australia", -37.81, 144.96], ["Auckland", "New Zealand", -36.85, 174.76]
+  ];
   var LIVE = [
+    { id: "street", name: "Random street view", credit: "Panoramax", street: true },
     { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true },
     { id: "earth-americas", name: "Earth over the Americas", credit: "NOAA GOES", sat: true,
       url: "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/678x678.jpg" },
@@ -626,11 +645,68 @@
     return { pixel: 0 };
   }
   function showPixel(idx, note) {
+    if (window.streetResetReady) streetReset();
     $("sceneImg").className = "";
     $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
     $("sceneName").innerHTML = esc(SCENES[idx][1]) + (note ? ' <i>· ' + esc(note) + '</i>' : '');
   }
+  window.streetResetReady = true;
+  var MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  // Street views from Panoramax (open, free, no account; photos CC BY-SA).
+  function streetReset() {
+    var el = $("sceneImg"), st = el.style;
+    st.webkitTransition = st.transition = "none"; st.webkitTransform = st.transform = "";
+    st.width = st.height = st.top = st.left = "";
+  }
+  function showStreet(tries) {   // a random photo near a random city
+    var loading = {};
+    liveLoading = loading;
+    var pl = STREET_PLACES[Math.floor(Math.random() * STREET_PLACES.length)];
+    var lat = pl[2] + (Math.random() - 0.5) * 0.04, lon = pl[3] + (Math.random() - 0.5) * 0.04, d = 0.01;
+    getJSON("https://api.panoramax.xyz/api/search?limit=40&bbox=" +
+      [(lon - d).toFixed(5), (lat - d).toFixed(5), (lon + d).toFixed(5), (lat + d).toFixed(5)].join(","), function (r) {
+      if (liveLoading !== loading) return;
+      var list = (r && r.features) || [], ok = [];
+      for (var i = 0; i < list.length; i++) if (list[i].assets && list[i].assets.sd) ok.push(list[i]);
+      if (!ok.length) {
+        if (r && (tries || 0) < 5) { showStreet((tries || 0) + 1); return; }   // no photos there: try elsewhere
+        streetReset(); showPixel(0, r ? "no street photos found" : "street view needs internet"); sceneLoadedAt = Date.now(); return;
+      }
+      var f = ok[Math.floor(Math.random() * ok.length)], pr = f.properties || {};
+      var fov = (pr["pers:interior_orientation"] || {}).field_of_view, pano = !(fov < 180);
+      var url = f.assets.sd.href, img = new Image();
+      liveLoading = img;
+      img.onload = function () {
+        if (liveLoading !== img) return;
+        var el = $("sceneImg"), card = $("wScene"), cw = card.offsetWidth, ch = card.offsetHeight;
+        streetReset();
+        el.className = ""; el.src = url;
+        if (pano && img.width >= img.height * 1.8) {
+          // 360° photo: show a ~120° slice around the forward view and pan slowly across it.
+          var w = cw * 3, h = w / 2, start = -(w / 2 - cw / 2) - w * 0.15 * (Math.random() < 0.5 ? 1 : -1);
+          el.style.width = w + "px"; el.style.height = h + "px";
+          el.style.top = (ch - h) / 2 + "px"; el.style.left = start + "px";
+          var shift = (start > -(w / 2 - cw / 2) ? -1 : 1) * w * 0.3;
+          setTimeout(function () {
+            el.style.webkitTransition = el.style.transition = "-webkit-transform 290s linear, transform 290s linear";
+            el.style.webkitTransform = el.style.transform = "translate3d(" + shift + "px,0,0)";
+          }, 60);
+        }
+        var dt = new Date(pr.datetime), when = isNaN(dt) ? "" : MONTHS3[dt.getMonth()] + " " + dt.getFullYear();
+        $("sceneName").innerHTML = '<span class="live">Street</span>' + esc(pl[0] + ", " + pl[1]) + ' <i>· ' + esc(when ? when + " · " : "") + 'Panoramax</i>';
+        sceneLoadedAt = Date.now();
+      };
+      img.onerror = function () {
+        if (liveLoading !== img) return;
+        if ((tries || 0) < 5) { showStreet((tries || 0) + 1); return; }   // that photo's server failed: try another
+        streetReset(); showPixel(0, "street view needs internet"); sceneLoadedAt = Date.now();
+      };
+      img.src = url;
+    });
+  }
   function showLive(cam, back) {
+    if (cam.street) { showStreet(0); return; }
+    streetReset();
     var h = cam.sat && !cam.url ? himawariUrl(back || 0) : null;
     var url = h ? h.url : cam.url + "?t=" + Math.floor(Date.now() / 120000);   // skip the browser's cached copy
     var img = new Image();
@@ -656,12 +732,13 @@
     if (!on("scene")) return;
     var sc = pickScene(), key = sc.live ? "live:" + sc.live.id : "pixel:" + sc.pixel;
     // Live pictures refresh every 2 minutes; otherwise only redraw when the choice changes.
-    if (key === sceneShown && !(sc.live && Date.now() - sceneLoadedAt > 120000)) return;
+    if (key === sceneShown && !(sc.live && Date.now() - sceneLoadedAt > (sc.live.street ? 300000 : 120000))) return;   // new street spot every 5 min
     sceneShown = key;
     if (sc.live) showLive(sc.live); else { liveLoading = null; showPixel(sc.pixel); }
   }
   $("wScene").addEventListener("click", function () {   // tap for the next view
     var pick = state.scene || "rotate", list, i, cur = sceneShown;
+    if (pick === "street") { sceneShown = null; drawScene(); return; }   // tap: another random street
     if (pick === "rotate" || /^live:/.test(cur)) {
       list = liveChoices();
       for (i = 0; i < list.length; i++) if ("live:" + list[i].id === cur) break;
