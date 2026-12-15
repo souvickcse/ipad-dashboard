@@ -24,6 +24,7 @@
 </script>
 <script src="weather-icons.js"></script>
 <script src="cams.js"></script>
+<script src="streams.js"></script>
 <style>
   /* Written for Safari 12 (iOS 12): no flex `gap`, no :is(), no aspect-ratio. */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -144,6 +145,8 @@
   /* animated scene */
   .scene-card { padding: 0; background: #000; }
   .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scene-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: #000; }
+  .scene-card .scene-name { z-index: 2; }
   .scene-name { position: absolute; left: 10px; bottom: 8px; font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: rgba(255,255,255,.75); background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 8px; }
   .scene-card img.contain { object-fit: contain; }
@@ -187,7 +190,7 @@
   @keyframes flash { 50% { background-color: #24406e; } }
 
   /* time-zone strip: one smooth timeline per zone, a glowing "now" line across both */
-  .tz-card { padding: 10px 14px; flex: none; }
+  .tz-card { padding: 10px 14px; flex: none; min-width: 0; }
   .tz { display: flex; }
   .tz-info { width: 150px; flex: none; padding-right: 10px; }
   .tz-row { height: 40px; display: flex; align-items: center; }
@@ -202,10 +205,15 @@
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
   .tz-now small { font-size: 10px; color: #b9a6f0; margin-left: 2px; letter-spacing: .1em; }
   .tz-now div { font-size: 10px; color: #8a96a8; }
-  .tz-cells { flex: 1; min-width: 0; position: relative; }
+  /* hour strip: fixed-width hours you can swipe; it scrolls itself to keep "now" in view */
+  .tz-cells { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;
+    padding: 7px 0 5px; margin: -7px 0 -5px; scrollbar-width: none;
+    -webkit-mask-image: -webkit-linear-gradient(left, transparent, #000 18px, #000 calc(100% - 18px), transparent); }
+  .tz-cells::-webkit-scrollbar { display: none; }
+  .tz-scroll { position: relative; }
   .tz-track { display: flex; height: 40px; border-radius: 12px; overflow: hidden; }
   .tz-track + .tz-track { margin-top: 8px; }
-  .tz-h { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px;
+  .tz-h { flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px;
     white-space: nowrap; line-height: 1.05; }
   .tz-h small { font-size: 8px; opacity: .7; letter-spacing: .08em; margin-top: 1px; }
   .tz-h.n0 { background: #12161d; color: #59647a; }   /* deep night */
@@ -224,8 +232,9 @@
 
   /* quote */
   /* bottom row: strip takes 2 of the 3 grid columns, the quote the third */
-  .bottom { flex: none; display: grid; grid-template-columns: 2fr 1fr; grid-gap: 10px; }
-  .bottom.solo { grid-template-columns: 1fr; }
+  .bottom { flex: none; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-gap: 10px; }
+  .bottom.solo { grid-template-columns: minmax(0, 1fr); }
+  .bottom > .card { min-width: 0; overflow: hidden; }
   .quote { display: flex; flex-direction: column; justify-content: center; padding: 10px 16px;
     background-image: radial-gradient(circle at 0% 0%, rgba(178,107,255,.16), transparent 60%); min-width: 0; }
   .quote-mark { font-size: 40px; line-height: 20px; height: 18px; font-family: Georgia, serif; color: #8f7ad8; }
@@ -321,6 +330,7 @@
     </div>
     <div class="card scene-card wide" id="wScene">
       <img id="sceneImg" alt="">
+      <video id="sceneVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="scene-name" id="sceneName"></div>
     </div>
     <div class="card timer-card" id="wTimer">
@@ -366,7 +376,6 @@
   <div class="set-sec">
     <div id="setZones"></div>
     <div class="set-row"><span>Add a zone</span><select id="zoneAdd"></select></div>
-    <div class="set-row"><span>Hours shown</span><span><select id="stripFrom"></select> <span class="muted">to</span> <select id="stripTo"></select></span></div>
   </div>
   <div class="set-title">Scene</div>
   <div class="set-sec">
@@ -701,8 +710,23 @@
     store("camSeen", camSeen);
     return camObj(c);
   }
+  // Live video: scenic Caltrans road cameras (streams.js), plain HLS that iOS plays itself.
+  var STREAM_LIST = window.STREAMS || [], streamSeen = store("streamSeen") || [];
+  function streamObj(x) { return { id: "v:" + x[2], name: x[1] + " · " + x[0], credit: "Caltrans", url: x[2], stream: true, tz: "America/Los_Angeles" }; }
+  function randomStream() {
+    if (!STREAM_LIST.length) return null;
+    var fresh = [];
+    for (var i = 0; i < STREAM_LIST.length; i++) if (streamSeen.indexOf(STREAM_LIST[i][2]) < 0) fresh.push(STREAM_LIST[i]);
+    if (!fresh.length) { streamSeen = []; fresh = STREAM_LIST; }
+    var x = fresh[Math.floor(Math.random() * fresh.length)];
+    streamSeen.push(x[2]); if (streamSeen.length > 60) streamSeen.shift();
+    store("streamSeen", streamSeen);
+    return streamObj(x);
+  }
+  function californiaDay() { return sunElevation(37.5, -121) > 1; }
   var liveSlot = -1, liveItem = null;
-  function nextLive() {   // about 1 in 6 views is Earth from space, the rest webcams
+  function nextLive() {   // daytime in California: mostly live video; otherwise webcams, ~1 in 6 Earth
+    if (STREAM_LIST.length && californiaDay() && Math.random() < 0.65) return randomStream();
     var r = Math.random();
     if (r < 0.09 || !CAM_LIST.length) return LIVE[0];
     if (r < 0.17) return LIVE[1];
@@ -718,8 +742,8 @@
   function pickScene() {
     var pick = state.scene || "rotate", slot = Math.floor(Date.now() / 600000), i;   // a new view every 10 min
     if (sceneManual !== null && Date.now() < sceneManualUntil) return sceneManual;
-    if (pick === "rotate") {
-      if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = nextLive(); }
+    if (pick === "rotate" || pick === "video") {
+      if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = (pick === "video" && randomStream()) || nextLive(); }
       return { live: liveItem };
     }
     if (pick === "pixel") return { pixel: slot % SCENES.length };
@@ -729,6 +753,7 @@
     return { pixel: 0 };
   }
   function showPixel(idx, note) {
+    stopVideo();
     $("sceneImg").className = "";
     $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
     $("sceneName").innerHTML = esc(SCENES[idx][1]) + (note ? ' <i>· ' + esc(note) + '</i>' : '');
@@ -793,7 +818,50 @@
   }
   function streetTick() { if (on("street") && Date.now() - streetAt > 5 * 60000) showStreet(0); }   // a new place every 5 min
   $("wStreet").addEventListener("click", function () { showStreet(0); });                       // tap: somewhere new
+  var vidLastT = 0, vidLastAt = 0;
+  function stopVideo() {
+    var v = $("sceneVid");
+    v.onplaying = v.onerror = null;
+    if (v.getAttribute("src")) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} }
+    v.style.display = "none"; $("sceneImg").style.visibility = "";
+  }
+  function showStream(cam, tries) {
+    var v = $("sceneVid"), token = {}, ok = false;
+    liveLoading = token;
+    function fail() {
+      if (liveLoading !== token) return;
+      stopVideo();
+      var o = (tries || 0) < 2 ? randomStream() : null;        // try another camera, then fall back to pictures
+      if (!o) o = randomCam() || LIVE[0];
+      liveItem = o; sceneShown = "live:" + o.id;
+      if (o.stream) showStream(o, (tries || 0) + 1); else showLive(o);
+    }
+    v.muted = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+    v.onplaying = function () {
+      if (liveLoading !== token) return;
+      if (!ok) {
+        ok = true;
+        v.style.display = "block"; $("sceneImg").style.visibility = "hidden";
+        $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· ' + esc(camTime(cam.tz) + " there · ") + esc(cam.credit) + '</i>';
+      }
+      vidLastT = v.currentTime; vidLastAt = Date.now(); sceneLoadedAt = Date.now();
+    };
+    v.onerror = fail;
+    v.src = cam.url;
+    try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    setTimeout(function () { if (liveLoading === token && !ok) fail(); }, 20000);   // didn't start in 20 s
+  }
+  function videoWatch() {   // pause while the screen is dimmed; replace a stream that froze
+    var v = $("sceneVid");
+    if (v.style.display !== "block") return;
+    if ($("night").className) { if (!v.paused) v.pause(); vidLastAt = Date.now(); return; }
+    if (v.paused) { try { v.play(); } catch (e) {} }
+    if (v.currentTime !== vidLastT) { vidLastT = v.currentTime; vidLastAt = Date.now(); return; }
+    if (Date.now() - vidLastAt > 40000) { liveItem = null; liveSlot = -1; sceneShown = null; drawScene(); }
+  }
   function showLive(cam, back) {
+    if (cam.stream) { showStream(cam, 0); return; }
+    stopVideo();
     var h = cam.sat && !cam.url ? himawariUrl(back || 0) : null;
     var url = h ? h.url : cam.url + "?t=" + Math.floor(Date.now() / 120000);   // skip the browser's cached copy
     var img = new Image();
@@ -823,14 +891,14 @@
     if (!on("scene")) return;
     var sc = pickScene(), key = sc.live ? "live:" + sc.live.id : "pixel:" + sc.pixel;
     // Live pictures refresh every 2 minutes; otherwise only redraw when the choice changes.
-    if (key === sceneShown && !(sc.live && Date.now() - sceneLoadedAt > 120000)) return;
+    if (key === sceneShown && !(sc.live && !sc.live.stream && Date.now() - sceneLoadedAt > 120000)) return;
     sceneShown = key;
     if (sc.live) showLive(sc.live); else { liveLoading = null; showPixel(sc.pixel); }
   }
   $("wScene").addEventListener("click", function () {   // tap for the next view
     var pick = state.scene || "rotate", list, i, cur = sceneShown;
-    if (pick === "rotate") {
-      liveItem = nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
+    if (pick === "rotate" || pick === "video") {
+      liveItem = (pick === "video" && randomStream()) || nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
       sceneShown = null; drawScene(); return;
     } else if (/^live:/.test(cur)) {
       sceneManual = { live: LIVE[0].id === cur.slice(5) ? LIVE[1] : LIVE[0] };
@@ -970,28 +1038,24 @@
     } catch (e) { return fallback; }
   }
   var MON = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
-  var tzDrawnFor = "", TZ_START = 17, TZ_END = 3, TZ_COLS = 11;
+  var tzDrawnFor = "", TZ_COLS = 25;
   function hourShade(h) {
     if (h >= 8 && h < 18) return "n3";
     if ((h >= 6 && h < 8) || (h >= 18 && h < 21)) return "n2";
     if (h >= 21 || h < 1) return "n1";
     return "n0";
   }
+  var TZ_CELL = 54, TZ_BACK = 12, TZ_AHEAD = 12, tzStart = 0, tzTouchedAt = 0, tzAnim = null;
   function drawZones() {
     var zones = state.world_zones && state.world_zones.length ? state.world_zones
       : [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }];
-    TZ_START = state.strip_start; TZ_END = state.strip_end;
-    TZ_COLS = ((TZ_END - TZ_START + 24) % 24) + 1;           // e.g. 5 PM … 3 AM = 11 hours
-    var now = Date.now(), key = Math.floor(now / 60000) + JSON.stringify(zones) + TZ_START + "-" + TZ_END;
+    TZ_COLS = TZ_BACK + TZ_AHEAD + 1;
+    var now = Date.now(), minute = Math.floor(now / 60000), key = minute + JSON.stringify(zones);
     if (key === tzDrawnFor) return;
+    var hourKey = Math.floor(now / 3600000) + JSON.stringify(zones), rebuild = tzDrawnFor.split("|")[1] !== hourKey || !$("tzScroll");
     tzDrawnFor = key;
     var home = zoneParts(now, zones[0].tz);
     if (!home) return;
-    // Columns: home-zone hours from 5 PM to 3 AM (this evening, or last
-    // evening if it's already past midnight).
-    var homeLocal = now + home.off * 60000;
-    var dayStart = Math.floor(homeLocal / 86400000) * 86400000 - (TZ_END < TZ_START && home.h <= TZ_END ? 86400000 : 0);
-    var startInstant = dayStart + TZ_START * 3600000 - home.off * 60000;
     var info = "", tracks = "";
     for (var z = 0; z < zones.length; z++) {
       var zn = zones[z], cur = zoneParts(now, zn.tz);
@@ -1003,22 +1067,58 @@
         esc(zoneAbbr(zn.tz, zn.label)) + '</div><div class="tz-desc">' + esc(zn.desc || zn.tz) + offTxt + '</div></div>' +
         '<div class="tz-now"><b>' + (cur.h % 12 || 12) + ':' + pad(cur.mi) + '</b><small>' + (cur.h < 12 ? "AM" : "PM") + '</small><div>' +
         cur.wd + ', ' + mon.charAt(0) + mon.slice(1).toLowerCase() + ' ' + cur.d + '</div></div></div>';
-      var hours = "";
-      for (var k = 0; k < TZ_COLS; k++) {
-        var p = zoneParts(startInstant + k * 3600000, zn.tz), hh = p.h;
-        if (hh === 0 && p.mi === 0) {
-          hours += '<div class="tz-h date">' + MON[p.mo - 1] + '<b>' + p.d + '</b></div>';
-        } else {
-          hours += '<div class="tz-h ' + hourShade(hh) + '">' + (hh % 12 || 12) + (p.mi ? ':' + pad(p.mi) : '') +
+    }
+    if (rebuild) {
+      // Hour columns from 12 hours ago to 12 hours ahead, aligned to the home zone's hours.
+      var oldStart = tzStart;
+      tzStart = Math.floor((now + home.off * 60000) / 3600000) * 3600000 - home.off * 60000 - TZ_BACK * 3600000;
+      for (var z2 = 0; z2 < zones.length; z2++) {
+        var hours = "";
+        for (var k = 0; k < TZ_COLS; k++) {
+          var p = zoneParts(tzStart + k * 3600000, zones[z2].tz);
+          if (!p) continue;
+          var hh = p.h;
+          if (hh === 0 && p.mi === 0) hours += '<div class="tz-h date">' + MON[p.mo - 1] + '<b>' + p.d + '</b></div>';
+          else hours += '<div class="tz-h ' + hourShade(hh) + '">' + (hh % 12 || 12) + (p.mi ? ':' + pad(p.mi) : '') +
             '<small>' + (hh < 12 ? "AM" : "PM") + '</small></div>';
         }
+        tracks += '<div class="tz-track">' + hours + '</div>';
       }
-      tracks += '<div class="tz-track">' + hours + '</div>';
+      var oldLeft = $("tzCells") ? $("tzCells").scrollLeft : null;
+      $("tz").innerHTML = '<div class="tz-info" id="tzInfo">' + info + '</div><div class="tz-cells" id="tzCells"><div class="tz-scroll" id="tzScroll" style="width:' +
+        TZ_COLS * TZ_CELL + 'px">' + tracks + '<div class="tz-now-line" id="tzLine"></div></div></div>';
+      var cells = $("tzCells");
+      cells.addEventListener("touchstart", function () { tzTouchedAt = Date.now(); clearInterval(tzAnim); }, false);
+      cells.addEventListener("touchmove", function () { tzTouchedAt = Date.now(); }, false);
+      cells.addEventListener("mousedown", function () { tzTouchedAt = Date.now(); clearInterval(tzAnim); }, false);
+      cells.addEventListener("wheel", function () { tzTouchedAt = Date.now(); clearInterval(tzAnim); }, false);
+      if (oldLeft !== null) cells.scrollLeft = oldLeft + (oldStart - tzStart) / 3600000 * TZ_CELL;   // keep the same hours in view
+      tzDrawnFor = key + "|" + hourKey;
+      tzAutoScroll(oldLeft === null);
+    } else {
+      $("tzInfo").innerHTML = info;
+      tzDrawnFor = key + "|" + hourKey;
     }
-    var frac = (now - startInstant) / (TZ_COLS * 3600000);   // exact position of "now"
-    if (frac >= 0 && frac <= 1) tracks += '<div class="tz-now-line" style="left:' + (frac * 100).toFixed(2) + '%"></div>';
-    $("tz").innerHTML = '<div class="tz-info">' + info + '</div><div class="tz-cells">' + tracks + '</div>';
+    $("tzLine").style.left = ((now - tzStart) / 3600000 * TZ_CELL).toFixed(1) + "px";
+    tzAutoScroll(false);
   }
+  // Keep "now" about a third of the way in, unless someone swiped the strip in the last 20 s.
+  function tzAutoScroll(jump) {
+    var cells = $("tzCells");
+    if (!cells || (!jump && Date.now() - tzTouchedAt < 20000)) return;
+    var target = Math.max(0, Math.round((Date.now() - tzStart) / 3600000 * TZ_CELL - cells.offsetWidth * 0.32));
+    if (jump) { cells.scrollLeft = target; return; }
+    var from = cells.scrollLeft;
+    if (Math.abs(target - from) < 2) return;
+    var t0 = Date.now();
+    clearInterval(tzAnim);
+    tzAnim = setInterval(function () {   // ease over 0.8 s (iOS 12 has no smooth scrolling)
+      var f = Math.min(1, (Date.now() - t0) / 800), e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+      cells.scrollLeft = from + (target - from) * e;
+      if (f >= 1) clearInterval(tzAnim);
+    }, 16);
+  }
+  setInterval(function () { tzAutoScroll(false); }, 5000);   // drift back after a swipe
 
 
 
@@ -1055,7 +1155,8 @@
     ["America/Los_Angeles", "PST", "Pacific Time (US)"], ["Europe/London", "GMT", "London"],
     ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
     ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
-  var SCENE_NAMES = [["rotate", "Live views: " + (window.CAMS ? CAMS.length : 0) + " webcams + Earth (new every 10 min)"]];
+  var SCENE_NAMES = [["rotate", "Live: video + " + (window.CAMS ? CAMS.length : 0) + " webcams + Earth (new every 10 min)"],
+    ["video", "Live video only (" + (window.STREAMS ? STREAMS.length : 0) + " California cameras)"]];
   for (var li = 0; li < LIVE.length; li++) SCENE_NAMES.push([LIVE[li].id, "Live · " + LIVE[li].name]);
   SCENE_NAMES.push(["pixel", "Pixel art (change every 10 min)"], ["aquarium", "Pixel art · Aquarium"], ["fireplace", "Pixel art · Fireplace"],
     ["rain", "Pixel art · Rainy window"], ["city", "Pixel art · Night city"]);
@@ -1088,7 +1189,7 @@
       if (!used) opts.push([ZONE_CHOICES[i][0], ZONE_CHOICES[i][1] + " – " + ZONE_CHOICES[i][2]]);
     }
     fillSelect("zoneAdd", opts, "");
-    fillSelect("stripFrom", HOURS, state.strip_start); fillSelect("stripTo", HOURS, state.strip_end);
+
     fillSelect("setScene", SCENE_NAMES, state.scene);
     $("setNight").className = "switch" + (state.night_enabled !== false ? " on" : "");
     fillSelect("nightFrom", HOURS, state.night_start); fillSelect("nightTo", HOURS, state.night_end);
@@ -1113,8 +1214,6 @@
       changed();
     }
   });
-  $("stripFrom").addEventListener("change", function () { state.strip_start = +this.value; changed(); });
-  $("stripTo").addEventListener("change", function () { state.strip_end = +this.value; changed(); });
   $("setScene").addEventListener("change", function () { state.scene = this.value; sceneManual = null; changed(); });
   $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
   $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });
@@ -1166,6 +1265,7 @@
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
   window.addEventListener("online", function () { sceneShown = null; drawScene(); });
+  setInterval(videoWatch, 10000);
   // Look for a new version of the page every hour (needs internet).
   setInterval(function () { try { if (window.applicationCache && window.applicationCache.status !== 0) window.applicationCache.update(); } catch (e) {} }, 3600000);
 })();

@@ -1,9 +1,10 @@
 CACHE MANIFEST
-# version 3e0f7b181d45
+# version 3f4c2733a13b
 ./
 index.html
 weather-icons.js
 cams.js
+streams.js
 apple-touch-icon.png
 scenes/aquarium.gif
 scenes/city.gif

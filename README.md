@@ -21,3 +21,6 @@ run it, then `python3 make_manifest.py`, to regenerate them.
 
 The live-view webcams come from `cams.js`; refresh that list now and then with
 `python3 tools/make_cams.py`, then `python3 make_manifest.py`, commit and push.
+
+Live video comes from scenic Caltrans road cameras listed in `streams.js` (public HLS streams,
+which iOS Safari plays natively). Refresh with `python3 tools/make_streams.py`.
