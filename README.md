@@ -27,3 +27,7 @@ Safari plays natively): Caltrans in California, Statens vegvesen in Norway (NLOD
 DelDOT on the Delaware coast. The page picks cameras where the sun is currently up. Refresh with
 `python3 tools/make_streams.py`, then `python3 tools/make_world_streams.py streams.geojson`
 (streams.geojson from github.com/william-ricchiuti/Live-Environment-Streams).
+
+Live TV: the scene setting also offers free news channels streamed openly by the broadcasters
+(Al Jazeera English, DW News, France 24 English, NDTV 24x7, NDTV India). They play muted; tap the
+card for sound, swipe it to change channel. The list is `TV` in index.html.

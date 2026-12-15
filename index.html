@@ -734,6 +734,20 @@
     store("streamSeen", streamSeen);
     return streamObj(x);
   }
+  // Free live TV: news channels streamed openly by the broadcasters themselves. Plays muted; tap for sound,
+  // swipe the card to change channel.
+  var TV = [
+    ["Al Jazeera English", "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8"],
+    ["DW News", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/stream03/streamPlaylist.m3u8"],
+    ["France 24 English", "https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8"],
+    ["NDTV 24x7", "https://web-ndtv24x7-uk.akamaized.net/hls/live/2109290/ndtv24x7uk/master.m3u8"],
+    ["NDTV India", "https://backupndtvindiaelemarchana.akamaized.net/hls/live/2004134/ndtvindia/master_1.m3u8"]
+  ];
+  function tvObj(n) { n = ((n % TV.length) + TV.length) % TV.length; return { id: "tv:" + n, n: n, name: TV[n][0], url: TV[n][1], stream: true, tv: true }; }
+  var tvSound = false, tvFails = 0;
+  function tvLabel(cam) {
+    $("sceneName").innerHTML = '<span class="live">Live TV</span>' + esc(cam.name) + ' <i>· ' + (tvSound ? "🔊 tap to mute" : "🔇 tap for sound") + ' · swipe for next channel</i>';
+  }
   var liveSlot = -1, liveItem = null;
   function nextLive() {   // mostly live video from wherever it's daytime; otherwise webcams, ~1 in 6 Earth
     if (Math.random() < 0.65) { var vs = randomStream(false); if (vs) return vs; }
@@ -757,6 +771,7 @@
       return { live: liveItem };
     }
     if (pick === "pixel") return { pixel: slot % SCENES.length };
+    if (/^tv:\d+$/.test(pick)) return { live: tvObj(+pick.slice(3)) };
     for (i = 0; i < LIVE.length; i++) if (LIVE[i].id === pick) return { live: LIVE[i] };
     var cm = camById(pick); if (cm) return { live: cm };
     for (i = 0; i < SCENES.length; i++) if (SCENES[i][0] === pick) return { pixel: i };
@@ -838,21 +853,30 @@
   function showStream(cam, tries) {
     var v = $("sceneVid"), token = {}, ok = false;
     liveLoading = token;
-    function fail() {
+    function fail(e) {
       if (liveLoading !== token) return;
+      window.lastVideoError = [cam.name, e ? e.type : "timeout", v.error ? v.error.code + " " + v.error.message : "", v.getAttribute("src")];
       stopVideo();
+      if (cam.tv) {   // channel hiccup or down: retry quickly at first, then once a minute
+        liveLoading = null; tvFails++;
+        $("sceneImg").style.visibility = "hidden";
+        $("sceneName").innerHTML = '<span class="live">Live TV</span>' + esc(cam.name) + ' <i>· not available right now, retrying…</i>';
+        setTimeout(function () { if (sceneShown === "live:" + cam.id) { sceneShown = null; drawScene(); } }, tvFails < 4 ? 3000 : 60000);
+        return;
+      }
       var o = (tries || 0) < 2 ? randomStream(state.scene === "video") : null;        // try another camera, then fall back to pictures
       if (!o) o = randomCam() || LIVE[0];
       liveItem = o; sceneShown = "live:" + o.id;
       if (o.stream) showStream(o, (tries || 0) + 1); else showLive(o);
     }
-    v.muted = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+    v.muted = !(cam.tv && tvSound); if (v.muted) v.setAttribute("muted", ""); else v.removeAttribute("muted"); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
     v.onplaying = function () {
       if (liveLoading !== token) return;
       if (!ok) {
         ok = true;
         v.style.display = "block"; $("sceneImg").style.visibility = "hidden";
-        $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· ' + esc(camTime(cam.tz) + " there · ") + esc(cam.credit) + '</i>';
+        if (cam.tv) { tvFails = 0; tvLabel(cam); }
+        else $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· ' + esc(camTime(cam.tz) + " there · ") + esc(cam.credit) + '</i>';
       }
       vidLastT = v.currentTime; vidLastAt = Date.now(); sceneLoadedAt = Date.now();
     };
@@ -865,6 +889,7 @@
     var v = $("sceneVid");
     if (v.style.display !== "block") return;
     if ($("night").className) { if (!v.paused) v.pause(); vidLastAt = Date.now(); return; }
+    if (v.paused && v.muted === false && !tvSound) v.muted = true;
     if (v.paused) { try { v.play(); } catch (e) {} }
     if (v.currentTime !== vidLastT) { vidLastT = v.currentTime; vidLastAt = Date.now(); return; }
     if (Date.now() - vidLastAt > 40000) { liveItem = null; liveSlot = -1; sceneShown = null; drawScene(); }
@@ -905,8 +930,28 @@
     sceneShown = key;
     if (sc.live) showLive(sc.live); else { liveLoading = null; showPixel(sc.pixel); }
   }
+  function tvSwitch(dir) {
+    var n = /^tv:\d+$/.test(state.scene) ? +state.scene.slice(3) : 0;
+    state.scene = tvObj(n + dir).id; saveSettings(); sceneShown = null; drawScene();
+  }
+  var scX = null, scY = 0, scSwiped = false;
+  $("wScene").addEventListener("touchstart", function (e) { var t = e.touches[0]; scX = t.clientX; scY = t.clientY; scSwiped = false; });
+  $("wScene").addEventListener("touchend", function (e) {
+    if (scX === null) return;
+    var t = e.changedTouches[0], dx = t.clientX - scX, dy = t.clientY - scY;
+    scX = null;
+    if (/^tv:/.test(state.scene || "") && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { scSwiped = true; tvSwitch(dx < 0 ? 1 : -1); }
+  });
   $("wScene").addEventListener("click", function () {   // tap for the next view
     var pick = state.scene || "rotate", list, i, cur = sceneShown;
+    if (scSwiped) { scSwiped = false; return; }
+    if (/^tv:/.test(pick)) {   // TV: tap toggles the sound (iOS only allows sound after a tap)
+      var v = $("sceneVid");
+      tvSound = !tvSound; v.muted = !tvSound;
+      if (v.paused) { try { v.play(); } catch (e) {} }
+      tvLabel(tvObj(+pick.slice(3)));
+      return;
+    }
     if (pick === "rotate" || pick === "video") {
       liveItem = (pick === "video" && randomStream(true)) || nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
       sceneShown = null; drawScene(); return;
@@ -1170,6 +1215,7 @@
   var SCENE_NAMES = [["rotate", "Live: video + " + (window.CAMS ? CAMS.length : 0) + " webcams + Earth (new every 10 min)"],
     ["video", "Live video only (" + (window.STREAMS ? STREAMS.length : 0) + " cameras: California, Norway, Delaware)"]];
   for (var li = 0; li < LIVE.length; li++) SCENE_NAMES.push([LIVE[li].id, "Live · " + LIVE[li].name]);
+  for (var ti = 0; ti < TV.length; ti++) SCENE_NAMES.push(["tv:" + ti, "Live TV · " + TV[ti][0]]);
   SCENE_NAMES.push(["pixel", "Pixel art (change every 10 min)"], ["aquarium", "Pixel art · Aquarium"], ["fireplace", "Pixel art · Fireplace"],
     ["rain", "Pixel art · Rainy window"], ["city", "Pixel art · Night city"]);
   function hourName(h) { return (h % 12 || 12) + " " + (h < 12 ? "AM" : "PM"); }
