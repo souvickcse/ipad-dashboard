@@ -61,7 +61,7 @@
   .sun-cell:first-child { border-left: 0; }
   .sun-top { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
     letter-spacing: .14em; color: #8a96a8; }
-  .sun-top svg { display: block; margin-left: 5px; }
+  .sun-top svg { display: block; margin-left: 4px; margin-top: -2px; }
   .sun-v { font-size: 13px; color: #e8ecf1; white-space: nowrap; margin-top: 1px; }
   .sun-v span { color: #7d889b; font-size: 11px; margin-left: 2px; }
   .tall .sun-strip { padding-top: 10px; }
@@ -458,15 +458,39 @@
     var ha = Math.acos(c) / D;
     return { rise: ymd + (720 - 4 * (lon + ha) - eq) * 60000, set: ymd + (720 - 4 * (lon - ha) - eq) * 60000 };
   }
-  var SUN_UP = '<svg width="16" height="11" viewBox="0 0 16 11"><path d="M3 9 A5 5 0 0 1 13 9" fill="#ffb347"/><path d="M1 10 H15" stroke="#ffb347" stroke-width="1.4" stroke-linecap="round"/><path d="M8 0.5 V3.5 M6.4 2 L8 0.5 L9.6 2" fill="none" stroke="#ffd27f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var SUN_DOWN = '<svg width="16" height="11" viewBox="0 0 16 11"><path d="M3 9 A5 5 0 0 1 13 9" fill="#ff8a5c"/><path d="M1 10 H15" stroke="#ff8a5c" stroke-width="1.4" stroke-linecap="round"/><path d="M8 0.5 V3.5 M6.4 2 L8 3.5 L9.6 2" fill="none" stroke="#ffb38f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var SUN_LEN = '<svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="2.6" fill="#ffd27f"/><g stroke="#ffd27f" stroke-width="1.1" stroke-linecap="round"><path d="M6 0.6V1.9M6 10.1V11.4M0.6 6H1.9M10.1 6H11.4M2.2 2.2L3.1 3.1M8.9 8.9L9.8 9.8M2.2 9.8L3.1 8.9M8.9 3.1L9.8 2.2"/></g></svg>';
+  // Icons drawn like the weather icons (64x64 box): half sun on the horizon with rays and an
+  // up/down chevron for sunrise/sunset, and a full sun for daylight.
+  function sunIcon(kind, size) {
+    var col = kind === "set" ? "#FF9254" : "#FDB833", o = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 64 64">';
+    if (kind === "day") {
+      o += '<circle cx="32" cy="32" r="11" fill="#FDB833"/>';
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4;
+        o += '<line x1="' + (32 + Math.cos(a) * 16).toFixed(1) + '" y1="' + (32 + Math.sin(a) * 16).toFixed(1) + '" x2="' +
+          (32 + Math.cos(a) * 22).toFixed(1) + '" y2="' + (32 + Math.sin(a) * 22).toFixed(1) +
+          '" stroke="#FDB833" stroke-width="4" stroke-linecap="round"/>';
+      }
+      return o + '</svg>';
+    }
+    o += '<path d="M19 40 A13 13 0 0 1 45 40 Z" fill="' + col + '"/>';
+    for (var j = 0; j < 5; j++) {   // rays fanning above the horizon
+      var b = Math.PI + j * Math.PI / 4;
+      o += '<line x1="' + (32 + Math.cos(b) * 18).toFixed(1) + '" y1="' + (40 + Math.sin(b) * 18).toFixed(1) + '" x2="' +
+        (32 + Math.cos(b) * 24).toFixed(1) + '" y2="' + (40 + Math.sin(b) * 24).toFixed(1) +
+        '" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/>';
+    }
+    o += '<line x1="8" y1="44" x2="56" y2="44" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/>';
+    o += kind === "rise" ? '<path d="M25 58 L32 51 L39 58" fill="none" stroke="#E8ECF1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'
+                         : '<path d="M25 51 L32 58 L39 51" fill="none" stroke="#E8ECF1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>';
+    return o + '</svg>';
+  }
   var sunDrawnFor = "";
+  function tallNow() { return /\btall\b/.test($("wClock").className); }
   function drawSun() {
     var c = state.city, off = lastWx && lastWx.utc_offset_seconds != null && lastWx.place === c.name ? lastWx.utc_offset_seconds * 1000
       : -new Date().getTimezoneOffset() * 60000;   // the city's clock offset (from the weather data)
     var cityNow = new Date(Date.now() + off), ymd = Date.UTC(cityNow.getUTCFullYear(), cityNow.getUTCMonth(), cityNow.getUTCDate());
-    var key = c.lat + "," + c.lon + "," + ymd + "," + off;
+    var key = c.lat + "," + c.lon + "," + ymd + "," + off + "," + tallNow();
     if (key === sunDrawnFor) return;
     sunDrawnFor = key;
     var t = sunTimes(c.lat, c.lon, ymd);
@@ -476,9 +500,9 @@
     }
     var len = t ? Math.round((t.set - t.rise) / 60000) : 0;
     $("sunStrip").innerHTML = t ?
-      '<div class="sun-cell"><div class="sun-top">SUNRISE' + SUN_UP + '</div><div class="sun-v">' + fmt(t.rise) + '</div></div>' +
-      '<div class="sun-cell"><div class="sun-top">SUNSET' + SUN_DOWN + '</div><div class="sun-v">' + fmt(t.set) + '</div></div>' +
-      '<div class="sun-cell"><div class="sun-top">DAYLIGHT' + SUN_LEN + '</div><div class="sun-v">' + Math.floor(len / 60) + 'h ' + pad(len % 60) + 'm</div></div>'
+      '<div class="sun-cell"><div class="sun-top">SUNRISE' + sunIcon("rise", tallNow() ? 26 : 18) + '</div><div class="sun-v">' + fmt(t.rise) + '</div></div>' +
+      '<div class="sun-cell"><div class="sun-top">SUNSET' + sunIcon("set", tallNow() ? 26 : 18) + '</div><div class="sun-v">' + fmt(t.set) + '</div></div>' +
+      '<div class="sun-cell"><div class="sun-top">DAYLIGHT' + sunIcon("day", tallNow() ? 24 : 16) + '</div><div class="sun-v">' + Math.floor(len / 60) + 'h ' + pad(len % 60) + 'm</div></div>'
       : '<div class="sun-cell"><div class="sun-v">No sunrise today</div></div>';
   }
   function tick() {
@@ -578,6 +602,7 @@
       el.className = el.className.replace(/\s*\btall\b/g, "") + (tall ? " tall" : "");
     }
     drawWeather();
+    sunDrawnFor = ""; drawSun();          // icon size follows the card size
   }
   window.addEventListener("resize", sizeCards);
   $("city").addEventListener("click", function () { openSettings(); });
