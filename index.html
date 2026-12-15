@@ -51,10 +51,23 @@
   .hide { display: none !important; }
 
   /* clock */
-  .clock-card { display: flex; flex-direction: column; justify-content: center; padding: 12px 16px;
+  .clock-card { display: flex; flex-direction: column; padding: 10px 14px;
     background: #171c24; background-image: radial-gradient(circle at 0% 0%, rgba(79,156,249,.22), transparent 55%),
       radial-gradient(circle at 100% 100%, rgba(178,107,255,.18), transparent 55%); }
-  .clock-top { display: flex; align-items: center; }
+  .clock-top { display: flex; align-items: center; flex: 1; min-height: 0; }
+  /* sunrise / sunset strip, same look as the weather card's forecast row */
+  .sun-strip { display: flex; flex: none; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.07); }
+  .sun-cell { flex: 1; min-width: 0; text-align: center; border-left: 1px solid rgba(255,255,255,.07); }
+  .sun-cell:first-child { border-left: 0; }
+  .sun-top { display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+    letter-spacing: .14em; color: #8a96a8; }
+  .sun-top svg { display: block; margin-left: 5px; }
+  .sun-v { font-size: 13px; color: #e8ecf1; white-space: nowrap; margin-top: 1px; }
+  .sun-v span { color: #7d889b; font-size: 11px; margin-left: 2px; }
+  .tall .sun-strip { padding-top: 10px; }
+  .tall .sun-top { flex-direction: column; font-size: 11px; }
+  .tall .sun-top svg { margin: 5px 0 3px; }
+  .tall .sun-v { font-size: 16px; }
   .face { width: 96px; height: 96px; flex: none; margin-right: 14px; }
   .clock-digits { min-width: 0; }
   #clockDay { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; }
@@ -295,6 +308,7 @@
           <div id="date"></div>
         </div>
       </div>
+      <div class="sun-strip" id="sunStrip"></div>
     </div>
     <div class="card wx-card" id="wWeather">
       <span id="city">…</span>
@@ -432,6 +446,41 @@
     var s = state.night_start, e = state.night_end;
     return s > e ? (h >= s || h < e) : (h >= s && h < e);
   }
+  /* ---------- sunrise / sunset for the weather city (NOAA formula, works offline) ---------- */
+  function sunTimes(lat, lon, ymd) {   // ymd = UTC midnight of the city's date, ms; returns UTC ms or null
+    var D = Math.PI / 180, start = Date.UTC(new Date(ymd).getUTCFullYear(), 0, 1);
+    var n = Math.round((ymd - start) / 86400000), g = 2 * Math.PI / 365 * n;
+    var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    var decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) -
+      0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    var c = Math.cos(90.833 * D) / (Math.cos(lat * D) * Math.cos(decl)) - Math.tan(lat * D) * Math.tan(decl);
+    if (c > 1 || c < -1) return null;        // polar day / night
+    var ha = Math.acos(c) / D;
+    return { rise: ymd + (720 - 4 * (lon + ha) - eq) * 60000, set: ymd + (720 - 4 * (lon - ha) - eq) * 60000 };
+  }
+  var SUN_UP = '<svg width="16" height="11" viewBox="0 0 16 11"><path d="M3 9 A5 5 0 0 1 13 9" fill="#ffb347"/><path d="M1 10 H15" stroke="#ffb347" stroke-width="1.4" stroke-linecap="round"/><path d="M8 0.5 V3.5 M6.4 2 L8 0.5 L9.6 2" fill="none" stroke="#ffd27f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var SUN_DOWN = '<svg width="16" height="11" viewBox="0 0 16 11"><path d="M3 9 A5 5 0 0 1 13 9" fill="#ff8a5c"/><path d="M1 10 H15" stroke="#ff8a5c" stroke-width="1.4" stroke-linecap="round"/><path d="M8 0.5 V3.5 M6.4 2 L8 3.5 L9.6 2" fill="none" stroke="#ffb38f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var SUN_LEN = '<svg width="12" height="12" viewBox="0 0 12 12"><circle cx="6" cy="6" r="2.6" fill="#ffd27f"/><g stroke="#ffd27f" stroke-width="1.1" stroke-linecap="round"><path d="M6 0.6V1.9M6 10.1V11.4M0.6 6H1.9M10.1 6H11.4M2.2 2.2L3.1 3.1M8.9 8.9L9.8 9.8M2.2 9.8L3.1 8.9M8.9 3.1L9.8 2.2"/></g></svg>';
+  var sunDrawnFor = "";
+  function drawSun() {
+    var c = state.city, off = lastWx && lastWx.utc_offset_seconds != null && lastWx.place === c.name ? lastWx.utc_offset_seconds * 1000
+      : -new Date().getTimezoneOffset() * 60000;   // the city's clock offset (from the weather data)
+    var cityNow = new Date(Date.now() + off), ymd = Date.UTC(cityNow.getUTCFullYear(), cityNow.getUTCMonth(), cityNow.getUTCDate());
+    var key = c.lat + "," + c.lon + "," + ymd + "," + off;
+    if (key === sunDrawnFor) return;
+    sunDrawnFor = key;
+    var t = sunTimes(c.lat, c.lon, ymd);
+    function fmt(ms) {
+      var d = new Date(ms + off), h = d.getUTCHours();
+      return (h % 12 || 12) + ":" + pad(d.getUTCMinutes()) + '<span>' + (h < 12 ? "AM" : "PM") + '</span>';
+    }
+    var len = t ? Math.round((t.set - t.rise) / 60000) : 0;
+    $("sunStrip").innerHTML = t ?
+      '<div class="sun-cell"><div class="sun-top">SUNRISE' + SUN_UP + '</div><div class="sun-v">' + fmt(t.rise) + '</div></div>' +
+      '<div class="sun-cell"><div class="sun-top">SUNSET' + SUN_DOWN + '</div><div class="sun-v">' + fmt(t.set) + '</div></div>' +
+      '<div class="sun-cell"><div class="sun-top">DAYLIGHT' + SUN_LEN + '</div><div class="sun-v">' + Math.floor(len / 60) + 'h ' + pad(len % 60) + 'm</div></div>'
+      : '<div class="sun-cell"><div class="sun-v">No sunrise today</div></div>';
+  }
   function tick() {
     var d = new Date(), h = d.getHours(), h12 = h % 12 || 12;
     var mi = d.getMinutes(), se = d.getSeconds();
@@ -445,6 +494,7 @@
     var dim = state.night_enabled !== false && isNight(h) && Date.now() > wakeUntil && !$("settings").className;
     $("night").className = dim ? "on" : "";
     timerTick();
+    if (d.getSeconds() === 0 || !sunDrawnFor) drawSun();
   }
   (function () {   // clock-face hour marks
     var NS = "http://www.w3.org/2000/svg", g = $("faceTicks");
@@ -478,7 +528,7 @@
         if (!lastWx) { $("city").textContent = c.name; $("wx").textContent = "Weather needs internet"; }
         return;
       }
-      d.place = c.name; d.fetched = Date.now();
+      d.place = c.name; d.fetched = Date.now(); sunDrawnFor = "";
       lastWx = d; drawWeather(); store("lastWeather", d);
     });
   }
