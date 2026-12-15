@@ -31,9 +31,9 @@
     -webkit-user-select: none; user-select: none; -webkit-text-size-adjust: 100%; }
   button, input { font: inherit; color: inherit; }
 
-  /* Strip behind the iOS status bar, in the widget color ("black-translucent"
-     status bar shows it through with white text). */
-  .statusbar { position: fixed; top: 0; left: 0; right: 0; height: 20px; background: #171c24; z-index: 5; }
+  /* Strip behind the iOS status bar ("black-translucent" shows it through with
+     white text): same color as the page so the top edge looks seamless. */
+  .statusbar { position: fixed; top: 0; left: 0; right: 0; height: 20px; background: #0e1116; z-index: 5; }
 
   .app { position: absolute; top: 0; left: 0; right: 0; bottom: 0; padding: 26px 12px 12px;
     display: flex; flex-direction: column; }
