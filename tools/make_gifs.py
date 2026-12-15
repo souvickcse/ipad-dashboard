@@ -2,8 +2,7 @@
 
     python3 tools/make_gifs.py
 
-Writes scenes/{aquarium,fireplace,rain,city}.gif and
-pet/{idle,sleep,busy,happy}.gif. Every animation loops seamlessly:
+Writes scenes/{aquarium,fireplace,rain,city}.gif. Every animation loops seamlessly:
 all motion is periodic in the frame count.
 """
 import math
@@ -13,7 +12,6 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_SCENES = os.path.join(ROOT, "scenes")
-OUT_PET = os.path.join(ROOT, "pet")
 W, H = 160, 90          # scene pixel grid
 SCALE = 4               # -> 640x360
 TAU = math.pi * 2
@@ -210,81 +208,6 @@ def city(n=48):
     save_gif(frames, os.path.join(OUT_SCENES, "city.gif"), SCALE, 110)
 
 
-# ------------------------------------------------------------------ pixel pet "Byte"
-PW, PH = 40, 32
-BG = (23, 28, 36)        # widget card colour
-BODY, BODY_DARK, BELLY = (108, 196, 255), (70, 150, 220), (190, 232, 255)
-
-
-def pet_frame(t, n, mood):
-    p = t / n
-    im = Image.new("RGB", (PW, PH), BG)
-    d = ImageDraw.Draw(im)
-    bob = {"idle": round(math.sin(TAU * p) * 1), "sleep": 0,
-           "busy": round(math.sin(TAU * p * 4) * 1), "happy": -round(abs(math.sin(TAU * p * 2)) * 4)}[mood]
-    squash = 1 if mood == "sleep" and (t // (n // 2)) % 2 else 0
-    x0, y0 = 10, 9 + bob + squash
-    # shadow
-    sw = 9 - (abs(bob) if mood == "happy" else 0)
-    d.ellipse([20 - sw, 28, 20 + sw, 30], fill=(15, 18, 24))
-    # body (round blob with little ears)
-    d.polygon([(x0 + 3, y0 + 2), (x0 + 6, y0 - 3), (x0 + 9, y0 + 2)], fill=BODY_DARK)
-    d.polygon([(x0 + 11, y0 + 2), (x0 + 14, y0 - 3), (x0 + 17, y0 + 2)], fill=BODY_DARK)
-    d.ellipse([x0, y0, x0 + 20, y0 + 19 - squash], fill=BODY)
-    d.ellipse([x0 + 5, y0 + 9, x0 + 15, y0 + 18 - squash], fill=BELLY)
-    # face
-    ey = y0 + 7
-    if mood == "sleep":
-        d.line([(x0 + 5, ey), (x0 + 8, ey)], fill=(20, 30, 50))
-        d.line([(x0 + 12, ey), (x0 + 15, ey)], fill=(20, 30, 50))
-        zs = [(30, 6), (33, 3), (36, 0)]
-        k = (t * 3 // n) % 3
-        for i in range(k + 1):
-            zx, zy = zs[i]
-            d.line([(zx, zy), (zx + 2, zy), (zx, zy + 2), (zx + 2, zy + 2)], fill=(200, 210, 240))
-    else:
-        blink = mood == "idle" and t % n in (n - 2, n - 1)
-        if blink:
-            d.line([(x0 + 5, ey), (x0 + 7, ey)], fill=(20, 30, 50))
-            d.line([(x0 + 13, ey), (x0 + 15, ey)], fill=(20, 30, 50))
-        elif mood == "happy":
-            d.line([(x0 + 5, ey + 1), (x0 + 6, ey), (x0 + 7, ey + 1)], fill=(20, 30, 50))
-            d.line([(x0 + 13, ey + 1), (x0 + 14, ey), (x0 + 15, ey + 1)], fill=(20, 30, 50))
-        else:
-            d.rectangle([x0 + 5, ey - 1, x0 + 7, ey + 1], fill=(20, 30, 50))
-            d.rectangle([x0 + 13, ey - 1, x0 + 15, ey + 1], fill=(20, 30, 50))
-            d.point((x0 + 6, ey - 1), fill=(255, 255, 255))
-            d.point((x0 + 14, ey - 1), fill=(255, 255, 255))
-        d.point((x0 + 3, ey + 3), fill=(255, 150, 170))
-        d.point((x0 + 17, ey + 3), fill=(255, 150, 170))
-        if mood == "happy":
-            d.line([(x0 + 8, ey + 4), (x0 + 10, ey + 6), (x0 + 12, ey + 4)], fill=(20, 30, 50))
-            hy = 6 - (t * 6 // n)
-            d.point((33, hy), fill=(255, 90, 120)); d.point((35, hy), fill=(255, 90, 120))
-            d.line([(33, hy + 1), (35, hy + 1)], fill=(255, 90, 120)); d.point((34, hy + 2), fill=(255, 90, 120))
-        elif mood == "busy":
-            d.line([(x0 + 8, ey + 5), (x0 + 12, ey + 5)], fill=(20, 30, 50))
-            # sweat drop + little laptop
-            sy = y0 + 2 + (t * 4 // n) % 3
-            d.point((x0 + 19, sy), fill=(150, 210, 255)); d.point((x0 + 19, sy + 1), fill=(150, 210, 255))
-            d.rectangle([2, 22, 9, 26], fill=(80, 90, 110)); d.rectangle([3, 23, 8, 25], fill=(120, 220, 160) if t % 2 else (90, 180, 130))
-            d.line([(1, 27), (10, 27)], fill=(60, 66, 80))
-        else:
-            d.point((x0 + 10, ey + 4), fill=(20, 30, 50))
-            d.line([(x0 + 9, ey + 5), (x0 + 11, ey + 5)], fill=(20, 30, 50))
-    # feet
-    d.rectangle([x0 + 4, y0 + 18 - squash, x0 + 7, y0 + 19 - squash], fill=BODY_DARK)
-    d.rectangle([x0 + 13, y0 + 18 - squash, x0 + 16, y0 + 19 - squash], fill=BODY_DARK)
-    return im
-
-
-def pets():
-    for mood, n, ms in (("idle", 16, 120), ("sleep", 16, 220), ("busy", 12, 80), ("happy", 12, 90)):
-        frames = [pet_frame(t, n, mood) for t in range(n)]
-        save_gif(frames, os.path.join(OUT_PET, mood + ".gif"), 5, ms)
-
-
 if __name__ == "__main__":
     os.makedirs(OUT_SCENES, exist_ok=True)
-    os.makedirs(OUT_PET, exist_ok=True)
-    aquarium(); fireplace(); rain(); city(); pets()
+    aquarium(); fireplace(); rain(); city()

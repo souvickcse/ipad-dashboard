@@ -1,5 +1,5 @@
 CACHE MANIFEST
-# version c309812b19b2
+# version 3e5a737daf82
 ./
 index.html
 weather-icons.js
@@ -8,9 +8,5 @@ scenes/aquarium.gif
 scenes/city.gif
 scenes/fireplace.gif
 scenes/rain.gif
-pet/busy.gif
-pet/happy.gif
-pet/idle.gif
-pet/sleep.gif
 NETWORK:
 *

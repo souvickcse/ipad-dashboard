@@ -133,10 +133,16 @@
   .scene-name { position: absolute; left: 10px; bottom: 8px; font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: rgba(255,255,255,.75); background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 8px; }
 
-  /* pixel pet */
-  .pet-card { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  .pet-card img { width: 140px; height: 112px; image-rendering: pixelated; }
-  #petSay { font-size: 13px; color: #b9c3d0; margin-top: 2px; }
+  /* rotating photos */
+  .photo-card { padding: 0; background: #0b0e13; }
+  .photo-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    opacity: 0; -webkit-transition: opacity 1.2s; transition: opacity 1.2s; }
+  .photo-card img.show { opacity: 1; }
+  .photo-card:after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 46px; pointer-events: none;
+    background: -webkit-linear-gradient(top, rgba(0,0,0,0), rgba(0,0,0,.55)); background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.55)); }
+  #photoBy { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 1; font-size: 11px; letter-spacing: .04em;
+    color: rgba(255,255,255,.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #photoMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
 
   /* focus timer: tap the ring to start / pause */
   .timer-card { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px;
@@ -293,9 +299,10 @@
       <span id="city">…</span>
       <div id="wx" class="muted" style="flex:1;display:flex;flex-direction:column">Loading…</div>
     </div>
-    <div class="card pet-card" id="wPet">
-      <img id="petImg" src="pet/idle.gif" alt="">
-      <div id="petSay">…</div>
+    <div class="card photo-card" id="wPhoto">
+      <div id="photoMsg">Loading photo…</div>
+      <img id="photoA" alt=""><img id="photoB" alt="">
+      <div id="photoBy"></div>
     </div>
     <div class="card scene-card wide" id="wScene">
       <img id="sceneImg" src="scenes/aquarium.gif" alt="">
@@ -346,10 +353,10 @@
     <div class="set-row"><span>Add a zone</span><select id="zoneAdd"></select></div>
     <div class="set-row"><span>Hours shown</span><span><select id="stripFrom"></select> <span class="muted">to</span> <select id="stripTo"></select></span></div>
   </div>
-  <div class="set-title">Scene &amp; pet</div>
+  <div class="set-title">Scene &amp; photos</div>
   <div class="set-sec">
     <div class="set-row"><span>Animated scene</span><select id="setScene"></select></div>
-    <div class="set-row"><span>Pet name</span><input type="text" id="setPet" maxlength="16" style="flex:none;width:160px;margin:0"></div>
+    <div class="set-row"><span>New photo every</span><select id="setPhotoEvery"></select></div>
   </div>
   <div class="set-title">Night mode</div>
   <div class="set-sec">
@@ -372,15 +379,19 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, pet: true, scene: true, timer: true, todos: false, world: true, quote: true },
+    widgets: { clock: true, weather: true, photos: true, scene: true, timer: true, todos: false, world: true, quote: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3,
-    scene: "rotate", pet_name: "Byte",
+    scene: "rotate", photo_mins: 5,
     night_enabled: true, night_start: 23, night_end: 7
   };
   function loadSettings() {
     var s = store("settings") || {}, out = {}, k;
+    if (s.widgets && s.widgets.hasOwnProperty("pet")) {      // the pixel pet became the photo card
+      if (!s.widgets.hasOwnProperty("photos")) s.widgets.photos = s.widgets.pet;
+      delete s.widgets.pet;
+    }
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
     return out;
@@ -563,20 +574,56 @@
     drawScene();
   });
 
-  /* ---------- pixel pet ---------- */
-  var petHappyUntil = 0, petMood = null;
-  function drawPet() {
-    var name = state.pet_name || "Byte", mood, say;
-    var h = new Date().getHours();
-    if (Date.now() < petHappyUntil) { mood = "happy"; say = name + " loves you! 💙"; }
-    else if (isNight(h) && state.night_enabled !== false) { mood = "sleep"; say = name + " is sleeping…"; }
-    else if (T.endAt && T.mode === "focus") { mood = "busy"; say = name + " is focusing with you"; }
-    else if (T.endAt) { mood = "happy"; say = name + " is on a break too"; }
-    else { mood = "idle"; say = name + " is chilling"; }
-    $("petSay").textContent = say;
-    if (mood !== petMood) { petMood = mood; $("petImg").src = "pet/" + mood + ".gif"; }
+  /* ---------- rotating photos (Lorem Picsum: free Unsplash photos, no key) ---------- */
+  var photoList = store("photoList"), photoShown = store("photoLast"), photoFront = "photoA", photoAt = 0, photoBusy = false;
+  function showPhoto(src, by) {
+    var back = photoFront === "photoA" ? "photoB" : "photoA";
+    $(back).src = src; $(back).className = "show"; $(photoFront).className = "";
+    photoFront = back;
+    $("photoBy").textContent = by ? "📷 " + by : "";
+    $("photoMsg").style.display = "none";
   }
-  $("wPet").addEventListener("click", function () { petHappyUntil = Date.now() + 5000; drawPet(); });
+  function getPhotoList(cb) {
+    // A list of ~100 landscape photos, refreshed once a day.
+    if (photoList && photoList.items && photoList.items.length && Date.now() - photoList.at < 86400000) return cb(photoList.items);
+    var page = 1 + Math.floor(Math.random() * 10);
+    getJSON("https://picsum.photos/v2/list?limit=100&page=" + page, function (d) {
+      if (d && d.length) {
+        var items = [];
+        for (var i = 0; i < d.length; i++) if (d[i].width >= d[i].height) items.push([d[i].id, d[i].author]);
+        photoList = { at: Date.now(), items: items }; store("photoList", photoList);
+      }
+      cb(photoList && photoList.items);
+    });
+  }
+  function nextPhoto() {
+    if (photoBusy || !on("photos")) return;
+    photoBusy = true; photoAt = Date.now();
+    getPhotoList(function (items) {
+      if (!items || !items.length) { photoBusy = false; if (!photoShown) $("photoMsg").textContent = "Photos need internet"; return; }
+      var it = items[Math.floor(Math.random() * items.length)], card = $("wPhoto");
+      var r = Math.min(window.devicePixelRatio || 1, 2);
+      var w = Math.min(1200, Math.round(card.offsetWidth * r)), h = Math.min(1200, Math.round(card.offsetHeight * r));
+      var img = new Image();
+      img.crossOrigin = "anonymous";      // lets us keep a copy for offline use
+      img.onload = function () {
+        photoBusy = false;
+        var data = null;
+        try {
+          var c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+          c.getContext("2d").drawImage(img, 0, 0);
+          data = c.toDataURL("image/jpeg", 0.8);
+        } catch (e) {}
+        showPhoto(data || img.src, it[1]);
+        if (data) { photoShown = { src: data, by: it[1] }; try { localStorage.setItem("photoLast", JSON.stringify(photoShown)); } catch (e) {} }
+      };
+      img.onerror = function () { photoBusy = false; if (!photoShown) $("photoMsg").textContent = "Photos need internet"; };
+      img.src = "https://picsum.photos/id/" + it[0] + "/" + Math.max(w, 200) + "/" + Math.max(h, 200) + ".jpg";
+    });
+  }
+  function photoTick() { if (on("photos") && Date.now() - photoAt >= (state.photo_mins || 5) * 60000) nextPhoto(); }
+  $("wPhoto").addEventListener("click", nextPhoto);   // tap for another photo
+  if (photoShown && photoShown.src) showPhoto(photoShown.src, photoShown.by);
 
   /* ---------- focus timer (kept in localStorage, so page reloads don't reset it) ---------- */
   var MODES = { focus: { mins: 25, label: "FOCUS", grad: "url(#gFocus)" }, brk: { mins: 5, label: "BREAK", grad: "url(#gBreak)" } };
@@ -764,12 +811,12 @@
     el.className = el.className.replace(/\s*\bhide\b/g, "") + (vis ? "" : " hide");
   }
   function applyWidgets() {
-    show("wClock", on("clock")); show("wWeather", on("weather")); show("wPet", on("pet"));
+    show("wClock", on("clock")); show("wWeather", on("weather")); show("wPhoto", on("photos"));
     show("wScene", on("scene")); show("wTimer", on("timer"));
     show("wTodos", on("todos")); show("wWorld", on("world")); show("wQuote", on("quote"));
     show("bottomRow", on("world") || on("quote"));
     $("bottomRow").className = "bottom" + (on("world") && on("quote") ? "" : " solo") + (on("world") || on("quote") ? "" : " hide");
-    show("main", on("clock") || on("weather") || on("pet") || on("scene") || on("timer") || on("todos"));
+    show("main", on("clock") || on("weather") || on("photos") || on("scene") || on("timer") || on("todos"));
   }
 
   function render() {
@@ -778,12 +825,12 @@
     sizeCards();
     sizeTimer();
     drawScene();
-    drawPet();
+    photoTick();
     drawZones();
   }
 
   /* ---------- settings panel ---------- */
-  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["pet", "Pixel pet"], ["scene", "Animated scene"],
+  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["photos", "Photos"], ["scene", "Animated scene"],
     ["timer", "Focus timer"], ["todos", "To-do list"], ["world", "Time-zone strip"], ["quote", "Quote of the day"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
@@ -823,16 +870,14 @@
     fillSelect("zoneAdd", opts, "");
     fillSelect("stripFrom", HOURS, state.strip_start); fillSelect("stripTo", HOURS, state.strip_end);
     fillSelect("setScene", SCENE_NAMES, state.scene);
-    $("setPet").value = state.pet_name;
+    fillSelect("setPhotoEvery", [[1, "1 minute"], [5, "5 minutes"], [15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"]], state.photo_mins);
     $("setNight").className = "switch" + (state.night_enabled !== false ? " on" : "");
     fillSelect("nightFrom", HOURS, state.night_start); fillSelect("nightTo", HOURS, state.night_end);
   }
   function openSettings() { drawSettings(); $("settings").className = "on"; $("night").className = ""; }
   $("gear").addEventListener("click", openSettings);
   $("setDone").addEventListener("click", function () {
-    var n = $("setPet").value.replace(/^\s+|\s+$/g, "");
-    if (n && n !== state.pet_name) { state.pet_name = n.slice(0, 16); saveSettings(); }
-    $("settings").className = ""; $("setPet").blur(); render();
+    $("settings").className = ""; render();
   });
   $("setWidgets").addEventListener("click", function (e) {
     var w = e.target.getAttribute("data-w");
@@ -851,6 +896,7 @@
   });
   $("stripFrom").addEventListener("change", function () { state.strip_start = +this.value; changed(); });
   $("stripTo").addEventListener("change", function () { state.strip_end = +this.value; changed(); });
+  $("setPhotoEvery").addEventListener("change", function () { state.photo_mins = +this.value; changed(); });
   $("setScene").addEventListener("change", function () { state.scene = this.value; sceneManual = null; changed(); });
   $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
   $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });
@@ -898,7 +944,7 @@
   tick(); drawQuote(); timerTick(); render(); loadWeather();
   window.dashboardStarted = true;
   setInterval(tick, 1000);
-  setInterval(function () { drawPet(); }, 5000);
+  setInterval(photoTick, 15000);
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawQuote(); drawZones(); drawScene(); }, 30000);
   // Look for a new version of the page every hour (needs internet).
