@@ -145,7 +145,10 @@
   /* animated scene */
   .scene-card { padding: 0; background: #000; }
   .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  .scene-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: #000; }
+  .scene-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: transparent; }
+  .tap-start { position: absolute; top: 50%; left: 50%; z-index: 3; margin: -22px 0 0 -90px; width: 180px; height: 44px; border-radius: 22px;
+    background: rgba(10,12,16,.7); color: #fff; font-size: 14px; display: none; align-items: center; justify-content: center; pointer-events: none; }
+  .need-tap .tap-start { display: flex; }
   .scene-card .scene-name { z-index: 2; }
   .scene-name { position: absolute; left: 10px; bottom: 8px; font-size: 11px; letter-spacing: .08em;
     text-transform: uppercase; color: rgba(255,255,255,.75); background: rgba(0,0,0,.35); padding: 3px 8px; border-radius: 8px; }
@@ -352,11 +355,13 @@
     <div class="card scene-card" id="wScene">
       <img id="sceneImg" alt="">
       <video id="sceneVid" muted playsinline webkit-playsinline preload="none"></video>
+      <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="sceneName"></div>
     </div>
     <div class="card scene-card earth-card full" id="wEarth">
       <div id="earthMsg">Loading Earth…</div>
       <video id="earthVid" muted playsinline webkit-playsinline preload="none"></video>
+      <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="earthName" style="display:none"></div>
     </div>
     <div class="card todo-card wide" id="wTodos">
@@ -710,6 +715,45 @@
     todos = keep; saveTodos();
   });
 
+  /* ---------- video helpers for iOS 12 ----------
+     iOS only starts a muted inline video when it's visible, and in a Home Screen web app or Low Power
+     Mode it may refuse until the user taps. So: keep videos visible, and if play() is refused, show
+     "Tap to start"; the next tap anywhere starts every waiting video (a tap is allowed to start video). */
+  var videoUnlockedAt = 0;
+  function cardOf(v) { return v.parentNode; }
+  function setNeedTap(v, on) {
+    var c = cardOf(v); v._blocked = !!on;
+    c.className = c.className.replace(/\s*\bneed-tap\b/g, "") + (on ? " need-tap" : "");
+  }
+  function tryPlay(v) {
+    v._want = true;
+    try {
+      var pr = v.play();
+      if (pr && pr.then) pr.then(function () { setNeedTap(v, false); }, function (e) {
+        if (e && e.name === "NotAllowedError" && v._want) setNeedTap(v, true);
+      });
+    } catch (e) {}
+    setTimeout(function () {   // no promise answer (older iOS): still paused with data loaded means it was refused
+      if (v._want && v.paused && v.readyState >= 2 && !$("night").className) setNeedTap(v, true);
+    }, 8000);
+  }
+  function unlockVideos() {
+    if ($("night").className) return;
+    var vs = [$("sceneVid"), $("earthVid")], any = false;
+    for (var i = 0; i < vs.length; i++) {
+      var v = vs[i];
+      if (v._want && v.getAttribute("src") && (v.paused || v._blocked)) {
+        if (v._blocked) any = true;
+        try { v.muted = true; var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+        setNeedTap(v, false);
+      }
+    }
+    if (any) videoUnlockedAt = Date.now();
+  }
+  document.addEventListener("touchend", unlockVideos, true);
+  document.addEventListener("click", unlockVideos, true);
+  function justUnlocked() { return Date.now() - videoUnlockedAt < 700; }
+
   /* ---------- scene card: live road-camera video, or Earth over Asia ---------- */
   var LIVE = [
     { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true }
@@ -866,8 +910,14 @@
     v.onended = function () { if (token === filmToken) filmPlay(true); };
     v.onerror = function () { if (token === filmToken) filmFail(); };
     v.src = filmUrl(f);
-    try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
-    setTimeout(function () { if (token === filmToken && !started) filmFail(); }, 30000);
+    tryPlay(v);
+    (function wait() {   // didn't start in 30 s: another film (but not while waiting for a tap)
+      setTimeout(function () {
+        if (token !== filmToken || started) return;
+        if (v._blocked || $("night").className) { wait(); return; }
+        filmFail();
+      }, 30000);
+    })();
   }
   function filmFail() {
     if (++filmFails < FILMS.length) { filmPlay(true); return; }   // try the other films
@@ -878,7 +928,7 @@
   function filmStop() {
     var v = $("earthVid"), card = $("wEarth");
     filmOn = false; filmToken++;
-    v.onplaying = v.onended = v.onerror = v.onloadedmetadata = null;
+    v.onplaying = v.onended = v.onerror = v.onloadedmetadata = null; v._want = false; setNeedTap(v, false);
     if (v.getAttribute("src")) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} }
     card.className = card.className.replace(/\s*\bfilms\b/g, "");
   }
@@ -886,7 +936,7 @@
     if (!filmOn) return;
     var v = $("earthVid");
     if ($("night").className || !on("earth")) { if (!v.paused) v.pause(); filmLastAt = Date.now(); return; }
-    if (v.paused && filmLastT >= 0) { try { v.play(); } catch (e) {} }
+    if (v.paused && filmLastT >= 0 && !v._blocked) tryPlay(v);
     if (v.currentTime !== filmLastT) { filmLastT = v.currentTime; filmLastAt = Date.now(); return; }
     if (filmLastT >= 0 && Date.now() - filmLastAt > 45000) filmPlay(true);
   }
@@ -899,13 +949,13 @@
       else { $("earthMsg").textContent = "Loading Earth…"; $("earthMsg").style.display = "block"; $("earthName").style.display = "none"; earth.at = 0; earthLoad(); }
     }
   }
-  $("wEarth").addEventListener("click", function () { if (state.earth_mode === "films") filmPlay(true); });   // tap: next film
+  $("wEarth").addEventListener("click", function () { if (!justUnlocked() && state.earth_mode === "films") filmPlay(true); });   // tap: next film
   var vidLastT = 0, vidLastAt = 0;
   function stopVideo() {
     var v = $("sceneVid");
-    v.onplaying = v.onerror = null;
+    v.onplaying = v.onerror = null; v._want = false; v._started = false; setNeedTap(v, false);
     if (v.getAttribute("src")) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} }
-    v.style.display = "none"; $("sceneImg").style.visibility = "";
+    v.style.display = "none"; v.style.background = ""; $("sceneImg").style.visibility = "";
   }
   function showStream(cam, tries) {
     var v = $("sceneVid"), token = {}, ok = false;
@@ -924,21 +974,29 @@
       if (liveLoading !== token) return;
       if (!ok) {
         ok = true;
-        v.style.display = "block"; $("sceneImg").style.visibility = "hidden";
+        v._started = true; v.style.background = "#000"; $("sceneImg").style.visibility = "hidden";
         $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· ' + esc(camTime(cam.tz) + " there · ") + esc(cam.credit) + '</i>';
       }
       vidLastT = v.currentTime; vidLastAt = Date.now(); sceneLoadedAt = Date.now();
     };
     v.onerror = fail;
+    v.style.display = "block";             // iOS won't start a hidden video; it stays see-through until it plays
     v.src = cam.url;
-    try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
-    setTimeout(function () { if (liveLoading === token && !ok) fail(); }, 20000);   // didn't start in 20 s
+    tryPlay(v);
+    $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· connecting…</i>';
+    (function wait(n) {                     // didn't start in 20 s: another camera (but not while waiting for a tap)
+      setTimeout(function () {
+        if (liveLoading !== token || ok) return;
+        if (v._blocked || $("night").className) { wait(n); return; }
+        fail();
+      }, 20000);
+    })(0);
   }
   function videoWatch() {   // pause while the screen is dimmed; replace a stream that froze
     var v = $("sceneVid");
-    if (v.style.display !== "block") return;
+    if (v.style.display !== "block" || !v._started) return;   // still connecting: showStream's own timer handles that
     if ($("night").className) { if (!v.paused) v.pause(); vidLastAt = Date.now(); return; }
-    if (v.paused) { try { v.play(); } catch (e) {} }
+    if (v.paused && !v._blocked) tryPlay(v);
     if (v.currentTime !== vidLastT) { vidLastT = v.currentTime; vidLastAt = Date.now(); return; }
     if (Date.now() - vidLastAt > 40000) { liveItem = null; liveSlot = -1; sceneShown = null; drawScene(); }
   }
@@ -975,6 +1033,7 @@
     showLive(sc.live);
   }
   $("wScene").addEventListener("click", function () {   // tap: another camera (video), or a fresh picture (Earth)
+    if (justUnlocked()) return;
     if (state.scene !== "earth-asia") { liveItem = randomStream(true) || LIVE[0]; liveSlot = Math.floor(Date.now() / 600000); }
     sceneShown = null; drawScene();
   });
