@@ -231,8 +231,35 @@
   .tz-now-line:before { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 4px;
     background: #fff; box-shadow: 0 0 8px #c49bff; }
 
-  /* bottom row: strip takes 2 of the 3 grid columns, the two timers the third */
+  /* bottom row: time strip, radio, the two timers */
   .bottom { flex: none; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-gap: 10px; }
+  .bottom.r3 { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr) minmax(0, 1fr); }
+  .bottom.r2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  /* radio: tap = play / pause, swipe = next station */
+  .radio-card { display: flex; flex-direction: column; justify-content: center; padding: 10px 12px; min-width: 0; overflow: hidden;
+    background-image: radial-gradient(circle at 15% 50%, rgba(255,107,139,.12), transparent 60%);
+    -ms-touch-action: manipulation; touch-action: manipulation; cursor: pointer; }
+  .radio-top { display: flex; align-items: center; min-width: 0; }
+  .radio-logo { flex: none; width: 46px; height: 46px; border-radius: 10px; margin-right: 10px; overflow: hidden; position: relative;
+    background: -webkit-linear-gradient(top left, #ff6b8b, #8f5bff); color: #fff; font-size: 20px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; }
+  .radio-logo img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
+  .radio-logo .rbtn { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+    background: rgba(10,12,16,.45); font-size: 18px; }
+  .radio-txt { min-width: 0; flex: 1; }
+  .radio-label { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: #ff8fa6; display: flex; align-items: center; }
+  .radio-name { font-size: 14px; color: #e8ecf1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+  .radio-meta { font-size: 10px; color: #8a96a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .radio-hint { font-size: 9px; color: #5d6878; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .eq { display: none; margin-left: 6px; height: 9px; }
+  .eq i { display: inline-block; width: 2px; height: 9px; margin-right: 2px; background: #ff8fa6; vertical-align: bottom;
+    -webkit-transform-origin: bottom; transform-origin: bottom; -webkit-animation: eq .9s ease-in-out infinite; animation: eq .9s ease-in-out infinite; }
+  .eq i:nth-child(2) { -webkit-animation-delay: -.3s; animation-delay: -.3s; }
+  .eq i:nth-child(3) { -webkit-animation-delay: -.6s; animation-delay: -.6s; }
+  @-webkit-keyframes eq { 0%, 100% { -webkit-transform: scaleY(.3); } 50% { -webkit-transform: scaleY(1); } }
+  @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+  .radio-card.playing .eq { display: inline-block; }
+  .radio-card.playing .rbtn { display: none; }
   .bottom.solo { grid-template-columns: minmax(0, 1fr); }
   .bottom > .card { min-width: 0; overflow: hidden; }
 
@@ -334,6 +361,18 @@
 
   <div class="bottom" id="bottomRow">
     <div class="card tz-card" id="wWorld"><div class="tz" id="tz"></div></div>
+    <div class="card radio-card" id="wRadio">
+      <div class="radio-top">
+        <div class="radio-logo" id="radioLogo"></div>
+        <div class="radio-txt">
+          <div class="radio-label">RADIO<span class="eq"><i></i><i></i><i></i></span></div>
+          <div class="radio-name" id="radioName">Loading stations…</div>
+          <div class="radio-meta" id="radioMeta"></div>
+        </div>
+      </div>
+      <div class="radio-hint" id="radioHint">tap to play · swipe for next station</div>
+      <audio id="radioAudio" preload="none"></audio>
+    </div>
     <div class="timers" id="wTimers">
       <svg width="0" height="0" style="position:absolute"><defs>
         <linearGradient id="gFocus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient>
@@ -384,6 +423,10 @@
   <div class="set-sec">
     <div class="set-row"><span>Scene</span><select id="setScene"></select></div>
   </div>
+  <div class="set-title">Radio</div>
+  <div class="set-sec">
+    <div class="set-row"><span>Stations</span><select id="setRadio"></select></div>
+  </div>
   <div class="set-title">Night mode</div>
   <div class="set-sec">
     <div class="set-row"><span>Dim the screen at night</span><div class="switch" id="setNight"></div></div>
@@ -405,10 +448,10 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, street: true, scene: true, timer: true, timer2: true, todos: false, world: true },
+    widgets: { clock: true, weather: true, street: true, scene: true, timer: true, timer2: true, radio: true, todos: false, world: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
-    strip_start: 17, strip_end: 3,
+    strip_start: 17, strip_end: 3, radio_list: "in",
     scene: "rotate",
     night_enabled: true, night_start: 23, night_end: 7
   };
@@ -948,6 +991,7 @@
     if (/^tv:/.test(pick)) {   // TV: tap toggles the sound (iOS only allows sound after a tap)
       var v = $("sceneVid");
       tvSound = !tvSound; v.muted = !tvSound;
+      if (tvSound && radioWant) radioStop();   // one sound at a time
       if (v.paused) { try { v.play(); } catch (e) {} }
       tvLabel(tvObj(+pick.slice(3)));
       return;
@@ -1178,6 +1222,107 @@
 
 
 
+  /* ---------- radio (Radio Browser: free, open directory of ~50,000 stations; no account) ---------- */
+  var RADIO_LISTS = [["in", "Popular in India"], ["world", "Most popular worldwide"], ["bollywood", "Bollywood"],
+    ["news", "News & talk"], ["jazz", "Jazz"], ["lofi", "Lo-fi"], ["chillout", "Chillout"], ["classical", "Classical"],
+    ["rock", "Rock"], ["pop", "Pop"], ["indian classical", "Indian classical"]];
+  var RADIO_HOSTS = ["de1.api.radio-browser.info", "fr1.api.radio-browser.info", "at1.api.radio-browser.info", "nl1.api.radio-browser.info"];
+  var radio = { list: [], i: 0 }, radioAudio = $("radioAudio"), radioWant = false, radioBusy = 0;
+  function radioQuery(kind) {
+    var q = "hidebroken=true&is_https=true&order=clickcount&reverse=true&limit=80";
+    if (kind === "in") q += "&countrycode=IN";
+    else if (kind !== "world") q += "&tag=" + encodeURIComponent(kind);
+    return "/json/stations/search?" + q;
+  }
+  function radioLoad(force) {
+    var kind = state.radio_list || "in", cached = store("radioList");
+    if (!force && cached && cached.kind === kind && Date.now() - cached.at < 86400000 && cached.list.length) { radioUse(cached.list, kind); return; }
+    var h = 0;
+    (function next() {
+      if (h >= RADIO_HOSTS.length) { if (cached && cached.list.length) radioUse(cached.list, cached.kind); else radioShow("Radio stations unavailable", "offline?"); return; }
+      var x = new XMLHttpRequest();
+      x.open("GET", "https://" + RADIO_HOSTS[h++] + radioQuery(kind));
+      x.timeout = 12000;
+      x.onload = function () {
+        try {
+          var all = JSON.parse(x.responseText), list = [];
+          for (var i = 0; i < all.length; i++) {
+            var r = all[i], c = String(r.codec).toUpperCase(), u = r.url_resolved || r.url;
+            if (!/^https:/.test(u) || !(c === "MP3" || c === "AAC" || c === "AAC+")) continue;   // what iOS Safari can play
+            list.push([r.name.replace(/\s+/g, " ").trim().slice(0, 60), u, r.country || "", c, r.bitrate || 0,
+                       /^https:/.test(r.favicon || "") ? r.favicon : "", r.stationuuid]);
+          }
+          if (!list.length) throw 1;
+          store("radioList", { kind: kind, at: Date.now(), list: list });
+          radioUse(list, kind, true);
+        } catch (e) { next(); }
+      };
+      x.onerror = x.ontimeout = next;
+      x.send();
+    })();
+  }
+  function radioUse(list, kind, fresh) {
+    var last = store("radioLast"), keep = radio.list[radio.i] && radio.list[radio.i][6];
+    radio.list = list; radio.i = 0;
+    for (var i = 0; i < list.length; i++) if (list[i][6] === keep || (!keep && last && list[i][6] === last)) { radio.i = i; break; }
+    if (fresh) { radioStop(); }
+    radioDraw();
+  }
+  function radioShow(name, meta) { $("radioName").textContent = name; $("radioMeta").textContent = meta || ""; }
+  function radioDraw() {
+    var st = radio.list[radio.i];
+    if (!st) return;
+    radioShow(st[0], [st[2], st[3] + (st[4] ? " " + st[4] + "k" : "")].filter(Boolean).join(" · "));
+    var logo = $("radioLogo");
+    logo.innerHTML = esc((st[0].match(/[A-Za-z0-9]/) || ["♪"])[0].toUpperCase()) + (st[5] ? '<img alt="">' : "") + '<div class="rbtn">▶</div>';
+    if (st[5]) { var im = logo.querySelector("img"); im.onerror = function () { im.parentNode && im.parentNode.removeChild(im); }; im.src = st[5]; }
+    $("radioHint").textContent = (radioWant ? "tap to pause" : "tap to play") + " · swipe for station " + (radio.i + 1) + "/" + radio.list.length;
+    var c = $("wRadio"); c.className = c.className.replace(/\s*\bplaying\b/g, "") + (radioWant && !radioAudio.paused ? " playing" : "");
+  }
+  function radioPlay() {
+    var st = radio.list[radio.i];
+    if (!st) return;
+    radioWant = true; store("radioLast", st[6]);
+    if (typeof tvSound !== "undefined" && tvSound) { tvSound = false; $("sceneVid").muted = true; }   // one sound at a time
+    var token = ++radioBusy;
+    radioAudio.src = st[1];
+    try { var pr = radioAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    $("radioHint").textContent = "connecting…";
+    setTimeout(function () { if (token === radioBusy && radioWant && radioAudio.paused) radioSkip(1, true); }, 12000);   // dead stream: next
+    try { var x = new XMLHttpRequest(); x.open("GET", "https://" + RADIO_HOSTS[0] + "/json/url/" + st[6]); x.send(); } catch (e) {}   // counts the click, as the directory asks
+  }
+  function radioStop() {
+    radioWant = false; radioBusy++;
+    try { radioAudio.pause(); radioAudio.removeAttribute("src"); radioAudio.load(); } catch (e) {}
+    radioDraw();
+  }
+  var radioSkips = 0;
+  function radioSkip(dir, auto) {
+    if (!radio.list.length) return;
+    if (auto) { if (++radioSkips > 5) { radioSkips = 0; radioStop(); $("radioHint").textContent = "stations not answering"; return; } } else radioSkips = 0;
+    radio.i = (radio.i + dir + radio.list.length) % radio.list.length;
+    if (radioWant) radioPlay(); else store("radioLast", radio.list[radio.i][6]);
+    radioDraw();
+  }
+  radioAudio.addEventListener("playing", function () { radioSkips = 0; radioDraw(); });
+  radioAudio.addEventListener("pause", radioDraw);
+  radioAudio.addEventListener("error", function () { if (radioWant && radioAudio.getAttribute("src")) radioSkip(1, true); });
+  (function () {
+    var c = $("wRadio"), sx = null, sy = 0, swiped = false;
+    c.addEventListener("touchstart", function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; swiped = false; });
+    c.addEventListener("touchend", function (e) {
+      if (sx === null) return;
+      var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      sx = null;
+      if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; radioSkip(dx < 0 ? 1 : -1); }
+    });
+    c.addEventListener("click", function () {
+      if (swiped) { swiped = false; return; }
+      if (radioWant) radioStop(); else radioPlay();
+    });
+  })();
+  window.radioSkip = radioSkip;   // for testing
+
   /* ---------- widget visibility ---------- */
   function show(id, vis) {
     var el = $(id);
@@ -1189,7 +1334,9 @@
     show("wTodos", on("todos")); show("wWorld", on("world"));
     var timers = on("timer") || on("timer2");
     $("wTimers").className = "timers" + (on("timer") && on("timer2") ? "" : " one") + (timers ? "" : " hide");
-    $("bottomRow").className = "bottom" + (on("world") && timers ? "" : " solo") + (on("world") || timers ? "" : " hide");
+    show("wRadio", on("radio"));
+    var nb = (on("world") ? 1 : 0) + (on("radio") ? 1 : 0) + (timers ? 1 : 0);
+    $("bottomRow").className = "bottom" + (nb === 3 ? " r3" : nb === 2 ? (on("radio") ? " r2" : "") : " solo") + (nb ? "" : " hide");
     show("main", on("clock") || on("weather") || on("street") || on("scene") || on("todos"));
   }
 
@@ -1205,7 +1352,7 @@
 
   /* ---------- settings panel ---------- */
   var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["street", "Street view"], ["scene", "Live view / scene"],
-    ["timer", "Focus timer"], ["timer2", "Timer"], ["todos", "To-do list"], ["world", "Time-zone strip"]];
+    ["timer", "Focus timer"], ["timer2", "Timer"], ["radio", "Radio"], ["todos", "To-do list"], ["world", "Time-zone strip"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
     ["America/Chicago", "CST", "Central Time (US)"], ["America/Denver", "MST", "Mountain Time (US)"],
@@ -1249,6 +1396,7 @@
     fillSelect("zoneAdd", opts, "");
 
     fillSelect("setScene", SCENE_NAMES, state.scene);
+    fillSelect("setRadio", RADIO_LISTS, state.radio_list);
     $("setNight").className = "switch" + (state.night_enabled !== false ? " on" : "");
     fillSelect("nightFrom", HOURS, state.night_start); fillSelect("nightTo", HOURS, state.night_end);
   }
@@ -1273,6 +1421,7 @@
     }
   });
   $("setScene").addEventListener("change", function () { state.scene = this.value; sceneManual = null; changed(); });
+  $("setRadio").addEventListener("change", function () { state.radio_list = this.value; saveSettings(); radioLoad(true); });
   $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
   $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });
   $("nightTo").addEventListener("change", function () { state.night_end = +this.value; changed(); });
@@ -1316,7 +1465,7 @@
   if (savedWx && savedWx.current && savedWx.place === state.city.name) { lastWx = savedWx; drawWeather(); }
   else { $("city").textContent = state.city.name; }
 
-  tick(); timerTick(); render(); loadWeather();
+  tick(); timerTick(); render(); loadWeather(); radioLoad(false);
   window.dashboardStarted = true;
   setInterval(tick, 1000);
   setInterval(streetTick, 15000);

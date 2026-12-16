@@ -31,3 +31,7 @@ DelDOT on the Delaware coast. The page picks cameras where the sun is currently 
 Live TV: the scene setting also offers free news channels streamed openly by the broadcasters
 (Al Jazeera English, DW News, France 24 English, NDTV 24x7, NDTV India). They play muted; tap the
 card for sound, swipe it to change channel. The list is `TV` in index.html.
+
+Radio: a small card plays stations from Radio Browser (radio-browser.info), a free open directory.
+Tap to play / pause, swipe for the next station; pick the list (India, worldwide, genres) in ⚙.
+Only https MP3/AAC streams are used, since those are what iOS Safari can play on an https page.
