@@ -157,9 +157,13 @@
   @-webkit-keyframes livePulse { 50% { opacity: .3; } }
   @keyframes livePulse { 50% { opacity: .3; } }
 
-  /* street view card (uses the scene-card look) */
-  #streetMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
-  #streetName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Earth video card: NASA EPIC photos of the whole Earth, played as a loop (uses the scene-card look) */
+  #earthMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
+  #earthName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .earth-card { background: #000; }
+  .earth-card canvas { position: absolute; top: 50%; left: 50%; opacity: 0;
+    -webkit-transition: opacity 1.2s ease-in-out; transition: opacity 1.2s ease-in-out; }
+  .earth-card canvas.on { opacity: 1; }
 
   /* timers (bottom row): tap the ring to start / pause */
   .timers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 10px; min-width: 0; }
@@ -341,10 +345,9 @@
       <span id="city">…</span>
       <div id="wx" class="muted" style="flex:1;display:flex;flex-direction:column">Loading…</div>
     </div>
-    <div class="card scene-card" id="wStreet">
-      <div id="streetMsg">Finding a street…</div>
-      <img id="streetImg" alt="">
-      <div class="scene-name" id="streetName" style="display:none"></div>
+    <div class="card scene-card earth-card" id="wEarth">
+      <div id="earthMsg">Loading Earth…</div>
+      <div class="scene-name" id="earthName" style="display:none"></div>
     </div>
     <div class="card scene-card full" id="wScene">
       <img id="sceneImg" alt="">
@@ -447,7 +450,7 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, street: true, scene: true, timer: true, timer2: true, radio: true, todos: false, world: true },
+    widgets: { clock: true, weather: true, earth: true, scene: true, timer: true, timer2: true, radio: true, todos: false, world: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3, radio_list: "in",
@@ -467,6 +470,10 @@
     if (s.widgets && s.widgets.hasOwnProperty("iss")) {     // the ISS tracker became the street view card
       if (!s.widgets.hasOwnProperty("street")) s.widgets.street = s.widgets.iss;
       delete s.widgets.iss;
+    }
+    if (s.widgets && s.widgets.hasOwnProperty("street")) {  // the street view card became the Earth video card
+      if (!s.widgets.hasOwnProperty("earth")) s.widgets.earth = s.widgets.street;
+      delete s.widgets.street;
     }
     if (s.scene && s.scene !== "video" && s.scene !== "earth-asia") s.scene = "video";   // only these two scenes remain
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
@@ -695,24 +702,6 @@
   });
 
   /* ---------- scene card: live road-camera video, or Earth over Asia ---------- */
-  // Places with lots of street-level photos; a random spot near one is picked each time.
-  var STREET_PLACES = [
-    ["Tokyo", "Japan", 35.68, 139.76], ["Kyoto", "Japan", 35.01, 135.77], ["Seoul", "South Korea", 37.57, 126.98],
-    ["Singapore", "Singapore", 1.29, 103.85], ["Bangkok", "Thailand", 13.75, 100.5], ["Kolkata", "India", 22.57, 88.36],
-    ["Mumbai", "India", 19.07, 72.88], ["Bengaluru", "India", 12.97, 77.59], ["Delhi", "India", 28.63, 77.22],
-    ["Dubai", "UAE", 25.2, 55.27], ["Istanbul", "Türkiye", 41.01, 28.98], ["Athens", "Greece", 37.98, 23.73],
-    ["Rome", "Italy", 41.9, 12.49], ["Venice", "Italy", 45.44, 12.33], ["Barcelona", "Spain", 41.39, 2.17],
-    ["Lisbon", "Portugal", 38.72, -9.14], ["Paris", "France", 48.86, 2.35], ["Amsterdam", "Netherlands", 52.37, 4.9],
-    ["London", "United Kingdom", 51.51, -0.13], ["Edinburgh", "United Kingdom", 55.95, -3.19], ["Berlin", "Germany", 52.52, 13.4],
-    ["Munich", "Germany", 48.14, 11.58], ["Prague", "Czechia", 50.08, 14.42], ["Vienna", "Austria", 48.21, 16.37],
-    ["Copenhagen", "Denmark", 55.68, 12.57], ["Stockholm", "Sweden", 59.33, 18.07], ["Oslo", "Norway", 59.91, 10.75],
-    ["Reykjavík", "Iceland", 64.15, -21.94], ["Zürich", "Switzerland", 47.37, 8.54], ["New York", "United States", 40.75, -73.99],
-    ["San Francisco", "United States", 37.78, -122.42], ["Chicago", "United States", 41.88, -87.63],
-    ["Seattle", "United States", 47.61, -122.33], ["Boston", "United States", 42.36, -71.06], ["Toronto", "Canada", 43.65, -79.38],
-    ["Vancouver", "Canada", 49.28, -123.12], ["Mexico City", "Mexico", 19.43, -99.13], ["Rio de Janeiro", "Brazil", -22.91, -43.18],
-    ["Buenos Aires", "Argentina", -34.6, -58.38], ["Cape Town", "South Africa", -33.92, 18.42], ["Sydney", "Australia", -33.87, 151.21],
-    ["Melbourne", "Australia", -37.81, 144.96], ["Auckland", "New Zealand", -36.85, 174.76]
-  ];
   var LIVE = [
     { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true }
   ];
@@ -766,65 +755,69 @@
     $("sceneName").innerHTML = esc(text);
   }
   var MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  // Street view card: Panoramax (open, free, no account; photos CC BY-SA).
-  var streetAt = 0, streetLoading = null;
-  function streetReset() {
-    var st = $("streetImg").style;
-    st.webkitTransition = st.transition = "none"; st.webkitTransform = st.transform = "";
-    st.width = st.height = st.top = st.left = "";
-  }
-  function streetFail(msg) {
-    streetAt = Date.now() - 4 * 60000;           // try again in about a minute
-    if (!$("streetImg").getAttribute("src")) { $("streetMsg").textContent = msg; $("streetMsg").style.display = "block"; }
-  }
-  function showStreet(tries) {   // a random photo near a random city
-    var loading = {};
-    streetLoading = loading; streetAt = Date.now();
-    var pl = STREET_PLACES[Math.floor(Math.random() * STREET_PLACES.length)];
-    var lat = pl[2] + (Math.random() - 0.5) * 0.04, lon = pl[3] + (Math.random() - 0.5) * 0.04, d = 0.01;
-    getJSON("https://api.panoramax.xyz/api/search?limit=40&bbox=" +
-      [(lon - d).toFixed(5), (lat - d).toFixed(5), (lon + d).toFixed(5), (lat + d).toFixed(5)].join(","), function (r) {
-      if (streetLoading !== loading) return;
-      var list = (r && r.features) || [], ok = [];
-      for (var i = 0; i < list.length; i++) if (list[i].assets && list[i].assets.sd) ok.push(list[i]);
-      if (!ok.length) {
-        if (r && (tries || 0) < 5) { showStreet((tries || 0) + 1); return; }   // no photos there: try elsewhere
-        streetFail(r ? "No street photos found" : "Street view needs internet"); return;
-      }
-      var f = ok[Math.floor(Math.random() * ok.length)], pr = f.properties || {};
-      var fov = (pr["pers:interior_orientation"] || {}).field_of_view, pano = !(fov < 180);
-      var url = f.assets.sd.href, img = new Image();
-      streetLoading = img;
-      img.onload = function () {
-        if (streetLoading !== img) return;
-        var el = $("streetImg"), card = $("wStreet"), cw = card.offsetWidth, ch = card.offsetHeight;
-        streetReset();
-        el.src = url;
-        if (pano && img.width >= img.height * 1.8) {
-          // 360° photo: show a ~120° slice around the forward view and pan slowly across it.
-          var w = Math.max(cw * 3, ch * 2), h = w / 2, mid = -(w / 2 - cw / 2), side = Math.random() < 0.5 ? 1 : -1;
-          var start = mid + side * w * 0.15;
-          el.style.width = w + "px"; el.style.height = h + "px";
-          el.style.top = (ch - h) / 2 + "px"; el.style.left = start + "px";
-          setTimeout(function () {
-            el.style.webkitTransition = el.style.transition = "-webkit-transform 290s linear, transform 290s linear";
-            el.style.webkitTransform = el.style.transform = "translate3d(" + (-side * w * 0.3) + "px,0,0)";
-          }, 60);
+  /* Earth video card: NASA EPIC (DSCOVR satellite, 1.5 million km away) photographs the whole sunlit Earth
+     about a dozen times a day. Free, no account. The day's photos play in a loop, so Earth turns. */
+  var EARTH_SIZE = 360, earth = { frames: [], times: [], at: 0, idx: 0, loading: false, day: "" };
+  function earthLoad() {
+    if (earth.loading) return;
+    earth.loading = true; earth.at = Date.now();
+    getJSON("https://epic.gsfc.nasa.gov/api/natural", function (list) {
+      if (!list || !list.length) { earth.loading = false; earthFail("Earth video needs internet"); return; }
+      var day = String(list[0].date).slice(0, 10);
+      if (day === earth.day && earth.frames.length) { earth.loading = false; return; }   // nothing new yet
+      var frames = [], times = [], i = 0;
+      (function next() {   // one photo at a time, each shrunk into a small canvas (the 2048px originals are big)
+        if (i >= list.length) {
+          earth.loading = false;
+          if (!frames.length) { earthFail("Earth video needs internet"); return; }
+          earthUse(frames, times, day); return;
         }
-        var dt = new Date(pr.datetime), when = isNaN(dt) ? "" : MONTHS3[dt.getMonth()] + " " + dt.getFullYear();
-        $("streetName").innerHTML = '<span class="live">Street</span>' + esc(pl[0] + ", " + pl[1]) + ' <i>· ' + esc(when ? when + " · " : "") + 'Panoramax</i>';
-        $("streetName").style.display = "block"; $("streetMsg").style.display = "none";
-      };
-      img.onerror = function () {
-        if (streetLoading !== img) return;
-        if ((tries || 0) < 5) { showStreet((tries || 0) + 1); return; }   // that photo's server failed: try another
-        streetFail("Street view needs internet");
-      };
-      img.src = url;
+        var it = list[i++], d = it.date.slice(0, 10).split("-"), img = new Image();
+        img.onload = function () {
+          var c = document.createElement("canvas"); c.width = c.height = EARTH_SIZE;
+          try { c.getContext("2d").drawImage(img, 0, 0, EARTH_SIZE, EARTH_SIZE); frames.push(c); times.push(it.date); } catch (e) {}
+          img.onload = img.onerror = null; img.src = "";
+          if (!earth.frames.length) $("earthMsg").textContent = "Loading Earth " + i + "/" + list.length + "…";
+          next();
+        };
+        img.onerror = next;
+        img.src = "https://epic.gsfc.nasa.gov/archive/natural/" + d[0] + "/" + d[1] + "/" + d[2] + "/jpg/" + it.image + ".jpg";
+      })();
     });
   }
-  function streetTick() { if (on("street") && Date.now() - streetAt > 5 * 60000) showStreet(0); }   // a new place every 5 min
-  $("wStreet").addEventListener("click", function () { showStreet(0); });                       // tap: somewhere new
+  function earthFail(msg) {
+    earth.at = Date.now() - 50 * 60000;   // try again in about 10 minutes
+    if (!earth.frames.length) { $("earthMsg").textContent = msg; $("earthMsg").style.display = "block"; }
+  }
+  function earthUse(frames, times, day) {
+    var card = $("wEarth"), old = card.querySelectorAll("canvas");
+    for (var i = 0; i < old.length; i++) card.removeChild(old[i]);
+    earth.frames = frames; earth.times = times; earth.day = day; earth.idx = 0;
+    for (var j = 0; j < frames.length; j++) card.insertBefore(frames[j], $("earthName"));
+    $("earthMsg").style.display = "none"; $("earthName").style.display = "block";
+    earthSize(); earthStep();
+  }
+  function earthSize() {   // fit the globe to the card
+    var card = $("wEarth"), sz = Math.min(card.offsetWidth, card.offsetHeight - 18) - 8;
+    for (var i = 0; i < earth.frames.length; i++) {
+      var st = earth.frames[i].style;
+      st.width = st.height = sz + "px"; st.marginLeft = -sz / 2 + "px"; st.marginTop = (-sz / 2 - 9) + "px";
+    }
+  }
+  window.addEventListener("resize", earthSize);
+  function earthStep() {
+    var n = earth.frames.length;
+    if (!n || !on("earth") || $("night").className) return;
+    var prev = earth.frames[(earth.idx + n - 1) % n], cur = earth.frames[earth.idx % n];
+    if (prev !== cur) prev.className = "";
+    cur.className = "on";
+    var t = new Date(earth.times[earth.idx % n].replace(" ", "T") + "Z");
+    $("earthName").innerHTML = '<span class="live">Earth</span>' + (isNaN(t) ? "" : esc(t.getUTCDate() + " " + MONTHS3[t.getUTCMonth()] + " · " +
+      pad(t.getUTCHours()) + ":" + pad(t.getUTCMinutes()) + " UTC")) + ' <i>· ' + (earth.idx % n + 1) + "/" + n + ' · NASA EPIC</i>';
+    earth.idx = (earth.idx + 1) % n;
+  }
+  setInterval(earthStep, 1500);            // a new frame every 1.5 s, cross-faded
+  function earthTick() { if (on("earth") && Date.now() - earth.at > 60 * 60000) earthLoad(); }   // check for a new day hourly
   var vidLastT = 0, vidLastAt = 0;
   function stopVideo() {
     var v = $("sceneVid");
@@ -1224,7 +1217,7 @@
     el.className = el.className.replace(/\s*\bhide\b/g, "") + (vis ? "" : " hide");
   }
   function applyWidgets() {
-    show("wClock", on("clock")); show("wWeather", on("weather")); show("wStreet", on("street"));
+    show("wClock", on("clock")); show("wWeather", on("weather")); show("wEarth", on("earth"));
     show("wScene", on("scene")); show("wTimer", on("timer")); show("wTimer2", on("timer2"));
     show("wTodos", on("todos")); show("wWorld", on("world"));
     var timers = on("timer") || on("timer2");
@@ -1232,7 +1225,7 @@
     show("wRadio", on("radio"));
     var nb = (on("world") ? 1 : 0) + (on("radio") ? 1 : 0) + (timers ? 1 : 0);
     $("bottomRow").className = "bottom" + (nb === 3 ? " r3" : nb === 2 ? (on("radio") ? " r2" : "") : " solo") + (nb ? "" : " hide");
-    show("main", on("clock") || on("weather") || on("street") || on("scene") || on("todos"));
+    show("main", on("clock") || on("weather") || on("earth") || on("scene") || on("todos"));
   }
 
   function render() {
@@ -1241,12 +1234,12 @@
     sizeCards();
     sizeTimer();
     drawScene();
-    streetTick();
+    earthTick(); earthSize();
     drawZones();
   }
 
   /* ---------- settings panel ---------- */
-  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["street", "Street view"], ["scene", "Live view / scene"],
+  var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["earth", "Earth video"], ["scene", "Live view / scene"],
     ["timer", "Focus timer"], ["timer2", "Timer"], ["radio", "Radio"], ["todos", "To-do list"], ["world", "Time-zone strip"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
@@ -1359,7 +1352,7 @@
   tick(); timerTick(); render(); loadWeather(); radioLoad(false);
   window.dashboardStarted = true;
   setInterval(tick, 1000);
-  setInterval(streetTick, 15000);
+  setInterval(earthTick, 60000);
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawZones(); drawScene(); }, 30000);
   window.addEventListener("online", function () { sceneShown = null; drawScene(); });
