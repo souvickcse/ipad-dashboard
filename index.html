@@ -143,9 +143,11 @@
   button:active { opacity: .6; }
 
   /* animated scene */
-  .scene-card { padding: 0; background: #000; }
-  .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-  .scene-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: transparent; }
+  /* iOS Safari doesn't clip a playing video to the card's rounded corners: round the video too, and mask the card */
+  .scene-card { padding: 0; background: #000; -webkit-mask-image: -webkit-radial-gradient(white, black); -webkit-transform: translateZ(0); }
+  .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 14px; }
+  .scene-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: transparent;
+    border-radius: 14px; }
   .tap-start { position: absolute; top: 50%; left: 50%; z-index: 3; margin: -22px 0 0 -90px; width: 180px; height: 44px; border-radius: 22px;
     background: rgba(10,12,16,.7); color: #fff; font-size: 14px; display: none; align-items: center; justify-content: center; pointer-events: none; }
   .need-tap .tap-start { display: flex; }
