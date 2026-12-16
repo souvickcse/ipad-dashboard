@@ -833,7 +833,7 @@
     if (Date.now() - earth.at > 60 * 60000) earthLoad();   // check for a new day hourly
   }
   /* Earth from space films: NASA's public-domain "Earth Views" from the space station (images.nasa.gov),
-     40-50 minute MP4s. Plays muted from a random point, moves to another film at the end; tap for another. */
+     40-50 minute 720p MP4s. Plays muted from a random point, moves to another film at the end; tap for another. */
   var EARTH_MODES = [["films", "Earth from space: NASA films from the space station"], ["epic", "Spinning Earth: NASA EPIC photos"]];
   var FILMS = [
     ["Earth Views from the ISS", "NHQ_2020_1221_Earth Views"],
@@ -841,7 +841,7 @@
     ["Earth in 4K, Expedition 67-68", "jsc2023m000111_Earth_in_4K_Space_Station_Expedition_67_68_Edition"]
   ];
   var filmOn = false, filmIdx = Math.floor(Math.random() * FILMS.length), filmToken = 0, filmFails = 0, filmLastT = -1, filmLastAt = 0;
-  function filmUrl(f) { return "https://images-assets.nasa.gov/video/" + encodeURIComponent(f[1]) + "/" + encodeURIComponent(f[1] + "~small.mp4"); }
+  function filmUrl(f) { return "https://images-assets.nasa.gov/video/" + encodeURIComponent(f[1]) + "/" + encodeURIComponent(f[1] + "~medium.mp4"); }
   function filmPlay(next) {
     var v = $("earthVid"), card = $("wEarth"), token = ++filmToken;
     if (next) filmIdx = (filmIdx + 1) % FILMS.length;
