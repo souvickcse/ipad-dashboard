@@ -25,7 +25,7 @@ DelDOT on the Delaware coast. The page picks cameras where the sun is currently 
 (streams.geojson from github.com/william-ricchiuti/Live-Environment-Streams).
 
 Hacker News: the front page from HN's public search API (hn.algolia.com, free, no key, allowed
-from any website), refreshed every 15 minutes. Stories move up one every 7 s; swipe to move faster,
+from any website), refreshed every 15 minutes. Stories move up one every 10 s; swipe to move faster,
 tap to open the story in Safari.
 
 Radio: a card beside the Earth video plays stations from Radio Browser (radio-browser.info), a free open directory.
