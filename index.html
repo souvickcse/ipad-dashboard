@@ -162,8 +162,6 @@
 
   /* Earth video card: NASA EPIC photos of the whole Earth, played as a loop (uses the scene-card look) */
   #earthMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #8a96a8; z-index: 2; }
-  .vdiag { position: absolute; top: 8px; left: 10px; right: 10px; z-index: 3; font-size: 10px; color: #ffcf7f; background: rgba(0,0,0,.55);
-    padding: 3px 7px; border-radius: 6px; display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
   #earthName, #sceneName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .earth-card { background: #000; }
   .earth-card canvas { position: absolute; top: 50%; left: 50%; opacity: 0;
@@ -359,14 +357,12 @@
       <video id="sceneVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="sceneName"></div>
-      <div class="vdiag" id="sceneDiag"></div>
     </div>
     <div class="card scene-card earth-card full" id="wEarth">
       <div id="earthMsg">Loading Earth…</div>
       <video id="earthVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="earthName" style="display:none"></div>
-      <div class="vdiag" id="earthDiag"></div>
     </div>
     <div class="card todo-card wide" id="wTodos">
       <div class="label">To-do <span class="muted" style="float:right;text-transform:none;letter-spacing:0" id="clearDone">clear done</span></div>
@@ -761,22 +757,6 @@
   document.addEventListener("touchend", unlockVideos, true);
   document.addEventListener("click", unlockVideos, true);
   function justUnlocked() { return Date.now() - videoUnlockedAt < 700; }
-  // While a video isn't playing, show what it's doing (so a black card on the iPad explains itself).
-  var MEDIA_ERR = ["", "aborted", "network error", "can't decode", "format not supported"];
-  var NET = ["empty", "idle", "loading", "no source"], READY = ["nothing", "metadata", "current frame", "future data", "enough data"];
-  function videoDiag() {
-    var pairs = [[$("sceneVid"), $("sceneDiag")], [$("earthVid"), $("earthDiag")]];
-    for (var i = 0; i < pairs.length; i++) {
-      var v = pairs[i][0], d = pairs[i][1], playing = v._want && !v.paused && v.readyState >= 3 && v.currentTime > 0;
-      if (!v._want || !v.getAttribute("src") || (playing && !v.error)) { d.style.display = "none"; continue; }
-      var host = (v.getAttribute("src").match(/^https?:\/\/([^\/]+)/) || ["", ""])[1];
-      d.textContent = "video: " + (v.error ? "ERROR " + v.error.code + " " + MEDIA_ERR[v.error.code] : NET[v.networkState] + " · " + READY[v.readyState]) +
-        (v.paused ? " · paused" : " · playing") + (v._blocked ? " · needs tap" : "") + " · t=" + (v.currentTime || 0).toFixed(1) +
-        " · " + v.videoWidth + "x" + v.videoHeight + " · " + host;
-      d.style.display = "block";
-    }
-  }
-  setInterval(videoDiag, 1500);
 
   /* ---------- scene card: live road-camera video, or Earth over Asia ---------- */
   var LIVE = [
