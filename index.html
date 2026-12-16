@@ -377,19 +377,10 @@
   .city-res span { color: #8a96a8; font-size: 13px; }
   .set-foot { text-align: center; font-size: 12px; color: #5d6878; margin-top: 10px; }
 
-  /* slim strip at the top: sunrise / sunset / daylight and the 3-day forecast, moved out of the clock and weather cards */
-  .infobar { display: none; flex: none; background: #171c24; border-radius: 14px; padding: 7px 4px; }
-  .infobar.on { display: flex; }
-  .info-part { flex: 1; min-width: 0; display: flex; }
-  .info-part + .info-part { border-left: 1px solid rgba(255,255,255,.07); }
-  .infobar .sun-strip, .infobar .wx-days { flex: 1; display: flex; border: 0; padding: 0; margin: 0; }
-  .infobar .sun-cell, .infobar .wx-day { display: flex; align-items: center; justify-content: center; white-space: nowrap; }
-  .infobar .sun-top, .infobar .wx-day-top { flex-direction: row; }
-  .infobar .sun-v, .infobar .wx-day-t { margin: 0 0 0 7px; font-size: 14px; }
   /* landscape with clock, weather, top-right card, Earth video and radio: the top-right card runs down into the
      middle row and the radio takes the half below it (grid in half-rows) */
   @media (orientation: landscape) {
-    .main.split { grid-template-rows: minmax(0, 175fr) minmax(0, 217fr) minmax(0, 146fr); grid-auto-rows: minmax(0, 1fr);
+    .main.split { grid-template-rows: minmax(0, 210fr) minmax(0, 236fr) minmax(0, 146fr); grid-auto-rows: minmax(0, 1fr);
       grid-template-areas: "c w s" "e e s" "e e r"; }
     .main.split #wClock { grid-area: c; } .main.split #wWeather { grid-area: w; } .main.split #wScene { grid-area: s; }
     .main.split #wEarth { grid-area: e; } .main.split #wRadio { grid-area: r; }
@@ -417,7 +408,6 @@
 <body>
 <div class="statusbar"></div>
 <div class="app" id="app">
-  <div class="infobar" id="infobar"><div class="info-part" id="infoSun"></div><div class="info-part" id="infoWx"></div></div>
   <div class="main" id="main">
     <div class="card clock-card" id="wClock">
       <div class="clock-top">
@@ -762,21 +752,6 @@
     var m = Math.round((Date.now() - t) / 60000);
     return m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + "h ago" : Math.round(m / 1440) + "d ago";
   }
-  function infoOn() {   // the slim top strip is used with the split layout, in landscape
-    return /\bsplit\b/.test($("main").className) && window.innerWidth > window.innerHeight;
-  }
-  function placeInfo() {
-    var on = infoOn(), sun = $("sunStrip"), days = $("wx").querySelector(".wx-days");
-    $("infobar").className = "infobar" + (on ? " on" : "");
-    if (on) {
-      if (sun.parentNode !== $("infoSun")) $("infoSun").appendChild(sun);
-      if (days) { $("infoWx").innerHTML = ""; $("infoWx").appendChild(days); }
-    } else {
-      if (sun.parentNode !== $("wClock")) $("wClock").appendChild(sun);
-      if ($("infoWx").firstChild) { $("infoWx").innerHTML = ""; if (lastWx) drawWeather(); }
-    }
-  }
-  window.addEventListener("resize", function () { if (infoOn() !== /\bon\b/.test($("infobar").className)) { placeInfo(); wasTall = null; sizeCards(); } });
   function drawWeather() {
     var d = lastWx; if (!d) return;
     var tall = /\btall\b/.test($("wWeather").className);
@@ -802,7 +777,6 @@
         html += '</div>';
       }
       $("wx").innerHTML = html;
-      placeInfo();
       $("wWeather").className = $("wWeather").className.replace(/\s*k-\w+/g, "") + " k-" + wxKind(c.weather_code, c.is_day);
       $("wx").className = "";
     }
@@ -1698,7 +1672,6 @@
     show("main", on("clock") || on("weather") || on("earth") || on("scene") || on("todos") || on("radio"));
     var split = on("clock") && on("weather") && on("scene") && on("earth") && on("radio") && !on("todos");
     $("main").className = $("main").className.replace(/\s*\bsplit\b/g, "") + (split ? " split" : "");
-    placeInfo();
   }
 
   function render() {
