@@ -245,44 +245,44 @@
   .bottom { flex: none; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-gap: 10px; }
   .bottom { margin-right: 42px; }          /* room on the right for the ⚙ and internet buttons */
   .bottom.r2 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-  /* radio (beside the Earth video): big buttons; swipe = next station */
-  .radio-card { display: flex; flex-direction: column; justify-content: space-between; padding: 12px 14px; min-width: 0; overflow: hidden;
-    background-image: radial-gradient(circle at 20% 30%, rgba(255,107,139,.14), transparent 60%);
+  /* radio (beside the Earth video): styled like the clock and weather cards; swipe = next station */
+  .radio-card { display: flex; flex-direction: column; justify-content: space-between; padding: 10px 14px 12px; min-width: 0; overflow: hidden;
+    background-image: radial-gradient(circle at 100% 0%, rgba(150,110,255,.22), transparent 60%);
     -ms-touch-action: manipulation; touch-action: manipulation; }
-  .radio-head { display: flex; align-items: center; justify-content: space-between; min-width: 0; }
-  .radio-label { font-size: 10px; font-weight: 700; letter-spacing: .2em; color: #ff8fa6; display: flex; align-items: center; flex: none; }
-  .radio-list { font-size: 10px; color: #5d6878; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 8px; }
+  .radio-head { display: flex; align-items: center; min-width: 0; }
+  .radio-label { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #7fb6ff; display: flex; align-items: center; flex: none; }
+  .radio-list { flex: 1; font-size: 11px; color: #5d6878; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 10px; }
+  .radio-count { flex: none; font-size: 11px; color: #5d6878; margin-left: 8px; }
   .radio-top { display: flex; align-items: center; min-width: 0; }
-  .radio-logo { flex: none; width: 58px; height: 58px; border-radius: 12px; margin-right: 12px; overflow: hidden; position: relative;
-    background: -webkit-linear-gradient(top left, #ff6b8b, #8f5bff); color: #fff; font-size: 24px; font-weight: 700;
+  .radio-logo { flex: none; width: 54px; height: 54px; border-radius: 12px; margin-right: 12px; overflow: hidden; position: relative;
+    background: -webkit-linear-gradient(top left, #4f9cf9, #b26bff); color: #fff; font-size: 22px; font-weight: 600;
     display: flex; align-items: center; justify-content: center; }
   .radio-logo img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
   .radio-txt { min-width: 0; flex: 1; }
-  .radio-name { font-size: 16px; color: #e8ecf1; line-height: 1.25; max-height: 40px; overflow: hidden; }
-  .radio-meta { font-size: 11px; color: #8a96a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
-  .radio-ctl { display: flex; align-items: center; justify-content: center; }
-  .rb { flex: none; width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center;
-    background: rgba(255,255,255,.06); color: #c9d2de; cursor: pointer; }
-  .rb:active { background: rgba(255,255,255,.16); }
-  .rb svg { width: 20px; height: 20px; fill: currentColor; }
-  .rb.big { width: 60px; height: 60px; border-radius: 30px; margin: 0 18px; color: #fff;
-    background: -webkit-linear-gradient(top left, #ff6b8b, #8f5bff); box-shadow: 0 4px 16px rgba(255,107,139,.3); }
-  .rb.big svg { width: 26px; height: 26px; }
+  .radio-name { font-size: 18px; font-weight: 300; color: #e8ecf1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .radio-meta { font-size: 12px; color: #8a96a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .radio-ctl { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid #262d39; padding-top: 10px; }
+  .radio-ctl .mid { display: flex; align-items: center; }
+  .rb { flex: none; width: 42px; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center;
+    background: #222935; color: #c9d2de; cursor: pointer; }
+  .rb:active { background: #2e3644; }
+  .rb svg { width: 18px; height: 18px; fill: currentColor; display: block; }
+  .rb.big { width: 54px; height: 54px; border-radius: 27px; margin: 0 12px; color: #fff;
+    background: -webkit-linear-gradient(top left, #4f9cf9, #b26bff); }
+  .rb.big svg { width: 22px; height: 22px; }
   .rb .i-pause, .radio-card.want .rb .i-play { display: none; }
   .radio-card.want .rb .i-pause { display: block; }
-  .radio-vol { display: flex; align-items: center; }
-  .rb.sm { width: 40px; height: 40px; border-radius: 20px; font-size: 22px; font-weight: 300; }
-  .rb.sm svg { width: 18px; height: 18px; }
+  .rb.sm { width: 38px; height: 38px; border-radius: 19px; font-size: 20px; line-height: 38px; }
+  .rb.ghost { visibility: hidden; }
   .rb .i-muted, .radio-card.muted .rb .i-sound { display: none; }
   .radio-card.muted .rb .i-muted { display: block; }
-  .radio-card.muted #rMute { color: #ff8fa6; background: rgba(255,107,139,.16); }
-  .vol-bar { flex: 1; height: 6px; border-radius: 3px; background: #262d39; margin: 0 8px; overflow: hidden; }
-  .vol-bar i { display: block; height: 100%; width: 100%; border-radius: 3px; background: -webkit-linear-gradient(left, #ff6b8b, #8f5bff); }
+  .radio-card.muted #rMute { color: #ff8fa6; }
+  .radio-vol { display: flex; align-items: center; margin-top: 8px; }
+  .vol-bar { flex: 1; height: 4px; border-radius: 2px; background: #262d39; margin: 0 10px; overflow: hidden; }
+  .vol-bar i { display: block; height: 100%; width: 100%; border-radius: 2px; background: -webkit-linear-gradient(left, #4f9cf9, #b26bff); }
   .radio-card.muted .vol-bar i { background: #4a5262; }
-  .vol-note { flex: 1; font-size: 10px; color: #5d6878; margin-left: 10px; line-height: 1.3; }
-  .radio-hint { font-size: 10px; color: #5d6878; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-  .eq { display: none; margin-left: 6px; height: 9px; }
-  .eq i { display: inline-block; width: 2px; height: 9px; margin-right: 2px; background: #ff8fa6; vertical-align: bottom;
+  .eq { display: none; margin-left: 8px; height: 10px; }
+  .eq i { display: inline-block; width: 2px; height: 10px; margin-right: 2px; background: #7fb6ff; vertical-align: bottom;
     -webkit-transform-origin: bottom; transform-origin: bottom; -webkit-animation: eq .9s ease-in-out infinite; animation: eq .9s ease-in-out infinite; }
   .eq i:nth-child(2) { -webkit-animation-delay: -.3s; animation-delay: -.3s; }
   .eq i:nth-child(3) { -webkit-animation-delay: -.6s; animation-delay: -.6s; }
@@ -290,10 +290,10 @@
   @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
   .radio-card.playing .eq { display: inline-block; }
   @media (max-height: 660px) {              /* short screens: smaller radio */
-    .radio-logo { width: 44px; height: 44px; font-size: 18px; }
-    .radio-name { font-size: 14px; max-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
-    .rb.big { width: 48px; height: 48px; } .rb { width: 38px; height: 38px; } .rb.sm { width: 34px; height: 34px; }
-    .radio-hint { display: none; }
+    .radio-logo { width: 42px; height: 42px; font-size: 17px; }
+    .radio-name { font-size: 15px; }
+    .rb.big { width: 44px; height: 44px; } .rb { width: 34px; height: 34px; } .rb.sm { width: 30px; height: 30px; line-height: 30px; }
+    .radio-vol { margin-top: 4px; }
   }
   .bottom.solo { grid-template-columns: minmax(0, 1fr); }
   .bottom > .card { min-width: 0; overflow: hidden; }
@@ -400,6 +400,7 @@
       <div class="radio-head">
         <div class="radio-label">RADIO<span class="eq"><i></i><i></i><i></i></span></div>
         <div class="radio-list" id="radioListName"></div>
+        <div class="radio-count" id="radioHint"></div>
       </div>
       <div class="radio-top">
         <div class="radio-logo" id="radioLogo">♪</div>
@@ -408,19 +409,22 @@
           <div class="radio-meta" id="radioMeta"></div>
         </div>
       </div>
-      <div class="radio-ctl">
-        <div class="rb" id="rPrev"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></div>
-        <div class="rb big" id="rPlay"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg></div>
-        <div class="rb" id="rNext"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></div>
+      <div>
+        <div class="radio-ctl">
+          <div class="rb" id="rMute"><svg class="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM15.5 8.2a5 5 0 0 1 0 7.6l-1.3-1.4a3.2 3.2 0 0 0 0-4.8zM18 5.4a9 9 0 0 1 0 13.2l-1.3-1.4a7.1 7.1 0 0 0 0-10.4z"/></svg><svg class="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM15 9.4l1.4-1.4 2.6 2.6 2.6-2.6L23 9.4 20.4 12l2.6 2.6-1.4 1.4-2.6-2.6-2.6 2.6-1.4-1.4 2.6-2.6z"/></svg></div>
+          <div class="mid">
+            <div class="rb" id="rPrev"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></div>
+            <div class="rb big" id="rPlay"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 4.5v15l12-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg></div>
+            <div class="rb" id="rNext"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></div>
+          </div>
+          <div class="rb ghost"></div>
+        </div>
+        <div class="radio-vol" id="volRow">
+          <div class="rb sm" id="rDown">−</div>
+          <div class="vol-bar" id="volBar"><i id="volFill"></i></div>
+          <div class="rb sm" id="rUp">+</div>
+        </div>
       </div>
-      <div class="radio-vol">
-        <div class="rb sm" id="rMute"><svg class="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM15.5 8.2a5 5 0 0 1 0 7.6l-1.3-1.4a3.2 3.2 0 0 0 0-4.8zM18 5.4a9 9 0 0 1 0 13.2l-1.3-1.4a7.1 7.1 0 0 0 0-10.4z"/></svg><svg class="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM15 9.4l1.4-1.4 2.6 2.6 2.6-2.6L23 9.4 20.4 12l2.6 2.6-1.4 1.4-2.6-2.6-2.6 2.6-1.4-1.4 2.6-2.6z"/></svg></div>
-        <div class="rb sm" id="rDown">−</div>
-        <div class="vol-bar" id="volBar"><i id="volFill"></i></div>
-        <div class="rb sm" id="rUp">+</div>
-        <div class="vol-note" id="volNote" style="display:none">Volume: use the iPad's side buttons</div>
-      </div>
-      <div class="radio-hint" id="radioHint">swipe for next station</div>
       <audio id="radioAudio" preload="none"></audio>
     </div>
     <div class="card todo-card wide" id="wTodos">
@@ -1371,7 +1375,7 @@
     var logo = $("radioLogo");
     logo.innerHTML = esc((st[0].match(/[A-Za-z0-9]/) || ["♪"])[0].toUpperCase()) + (st[5] && !netOff ? '<img alt="">' : "");
     if (st[5] && !netOff) { var im = logo.querySelector("img"); im.onerror = function () { im.parentNode && im.parentNode.removeChild(im); }; im.src = st[5]; }
-    $("radioHint").textContent = "station " + (radio.i + 1) + " of " + radio.list.length + " · swipe to change";
+    $("radioHint").textContent = (radio.i + 1) + " / " + radio.list.length;
     var names = {}; for (var k = 0; k < RADIO_LISTS.length; k++) names[RADIO_LISTS[k][0]] = RADIO_LISTS[k][1];
     $("radioListName").textContent = names[state.radio_list || "in"] || "";
     var c = $("wRadio"); c.className = c.className.replace(/\s*\b(playing|want)\b/g, "") + (radioWant ? " want" : "") + (radioWant && !radioAudio.paused ? " playing" : "");
@@ -1396,7 +1400,7 @@
   var radioSkips = 0;
   function radioSkip(dir, auto) {
     if (!radio.list.length) return;
-    if (auto) { if (++radioSkips > 5) { radioSkips = 0; radioStop(); $("radioHint").textContent = "stations not answering"; return; } } else radioSkips = 0;
+    if (auto) { if (++radioSkips > 5) { radioSkips = 0; radioStop(); $("radioHint").textContent = "no answer"; return; } } else radioSkips = 0;
     radio.i = (radio.i + dir + radio.list.length) % radio.list.length;
     if (radioWant) radioPlay(); else store("radioLast", radio.list[radio.i][6]);
     radioDraw();
@@ -1431,7 +1435,7 @@
       $("volFill").style.width = Math.round((volOK ? vol : 1) * 100) + "%";
       c.className = c.className.replace(/\s*\bmuted\b/g, "") + (muted ? " muted" : "");
     }
-    if (!volOK) { $("rDown").style.display = $("rUp").style.display = $("volBar").style.display = "none"; $("volNote").style.display = "block"; }
+    if (!volOK) $("volRow").style.display = "none";   // iPad: volume is the side buttons; mute stays
     btn("rMute", function () { store("radioMuted", !store("radioMuted")); volDraw(); });
     btn("rDown", function () { vol = Math.max(0, Math.round((vol - 0.1) * 10) / 10); store("radioVol", vol); store("radioMuted", false); volDraw(); });
     btn("rUp", function () { vol = Math.min(1, Math.round((vol + 0.1) * 10) / 10); store("radioVol", vol); store("radioMuted", false); volDraw(); });
