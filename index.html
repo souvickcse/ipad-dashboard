@@ -159,7 +159,7 @@
 
   /* Earth video card: NASA EPIC photos of the whole Earth, played as a loop (uses the scene-card look) */
   #earthMsg { position: absolute; top: 50%; left: 0; right: 0; margin-top: -9px; text-align: center; font-size: 13px; color: #5d6878; }
-  #earthName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #earthName, #sceneName { right: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .earth-card { background: #000; }
   .earth-card canvas { position: absolute; top: 50%; left: 50%; opacity: 0;
     -webkit-transition: opacity 1.2s ease-in-out; transition: opacity 1.2s ease-in-out; }
@@ -349,15 +349,15 @@
       <span id="city">…</span>
       <div id="wx" class="muted" style="flex:1;display:flex;flex-direction:column">Loading…</div>
     </div>
-    <div class="card scene-card earth-card" id="wEarth">
-      <div id="earthMsg">Loading Earth…</div>
-      <video id="earthVid" muted playsinline webkit-playsinline preload="none"></video>
-      <div class="scene-name" id="earthName" style="display:none"></div>
-    </div>
-    <div class="card scene-card full" id="wScene">
+    <div class="card scene-card" id="wScene">
       <img id="sceneImg" alt="">
       <video id="sceneVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="scene-name" id="sceneName"></div>
+    </div>
+    <div class="card scene-card earth-card full" id="wEarth">
+      <div id="earthMsg">Loading Earth…</div>
+      <video id="earthVid" muted playsinline webkit-playsinline preload="none"></video>
+      <div class="scene-name" id="earthName" style="display:none"></div>
     </div>
     <div class="card todo-card wide" id="wTodos">
       <div class="label">To-do <span class="muted" style="float:right;text-transform:none;letter-spacing:0" id="clearDone">clear done</span></div>
