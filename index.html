@@ -143,8 +143,11 @@
   button:active { opacity: .6; }
 
   /* animated scene */
-  /* iOS Safari doesn't clip a playing video to the card's rounded corners: round the video too, and mask the card */
-  .scene-card { padding: 0; background: #000; -webkit-mask-image: -webkit-radial-gradient(white, black); -webkit-transform: translateZ(0); }
+  /* iOS 12 draws a playing video in its own layer that ignores the card's rounded clip, so the four corners
+     are painted over it in the page colour (a ring of shadow around a rounded box, clipped to the card) */
+  .scene-card { padding: 0; background: #000; }
+  .scene-card::after { content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0; border-radius: 14px;
+    box-shadow: 0 0 0 14px #0e1116; pointer-events: none; z-index: 6; }
   .scene-card img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 14px; }
   .scene-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: transparent;
     border-radius: 14px; }
