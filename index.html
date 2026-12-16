@@ -243,24 +243,44 @@
 
   /* bottom row: time strip, radio, the two timers */
   .bottom { flex: none; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-gap: 10px; }
-  .bottom.r3 { grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr) minmax(0, 1fr); }
-  .bottom.r2 { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-  /* radio: tap = play / pause, swipe = next station */
-  .radio-card { display: flex; flex-direction: column; justify-content: center; padding: 10px 12px; min-width: 0; overflow: hidden;
-    background-image: radial-gradient(circle at 15% 50%, rgba(255,107,139,.12), transparent 60%);
-    -ms-touch-action: manipulation; touch-action: manipulation; cursor: pointer; }
+  .bottom { margin-right: 42px; }          /* room on the right for the ⚙ and internet buttons */
+  .bottom.r2 { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  /* radio (beside the Earth video): big buttons; swipe = next station */
+  .radio-card { display: flex; flex-direction: column; justify-content: space-between; padding: 12px 14px; min-width: 0; overflow: hidden;
+    background-image: radial-gradient(circle at 20% 30%, rgba(255,107,139,.14), transparent 60%);
+    -ms-touch-action: manipulation; touch-action: manipulation; }
+  .radio-head { display: flex; align-items: center; justify-content: space-between; min-width: 0; }
+  .radio-label { font-size: 10px; font-weight: 700; letter-spacing: .2em; color: #ff8fa6; display: flex; align-items: center; flex: none; }
+  .radio-list { font-size: 10px; color: #5d6878; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 8px; }
   .radio-top { display: flex; align-items: center; min-width: 0; }
-  .radio-logo { flex: none; width: 46px; height: 46px; border-radius: 10px; margin-right: 10px; overflow: hidden; position: relative;
-    background: -webkit-linear-gradient(top left, #ff6b8b, #8f5bff); color: #fff; font-size: 20px; font-weight: 700;
+  .radio-logo { flex: none; width: 58px; height: 58px; border-radius: 12px; margin-right: 12px; overflow: hidden; position: relative;
+    background: -webkit-linear-gradient(top left, #ff6b8b, #8f5bff); color: #fff; font-size: 24px; font-weight: 700;
     display: flex; align-items: center; justify-content: center; }
   .radio-logo img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; background: #fff; }
-  .radio-logo .rbtn { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-    background: rgba(10,12,16,.45); font-size: 18px; }
   .radio-txt { min-width: 0; flex: 1; }
-  .radio-label { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: #ff8fa6; display: flex; align-items: center; }
-  .radio-name { font-size: 14px; color: #e8ecf1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .radio-meta { font-size: 10px; color: #8a96a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
-  .radio-hint { font-size: 9px; color: #5d6878; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .radio-name { font-size: 16px; color: #e8ecf1; line-height: 1.25; max-height: 40px; overflow: hidden; }
+  .radio-meta { font-size: 11px; color: #8a96a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
+  .radio-ctl { display: flex; align-items: center; justify-content: center; }
+  .rb { flex: none; width: 46px; height: 46px; border-radius: 23px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.06); color: #c9d2de; cursor: pointer; }
+  .rb:active { background: rgba(255,255,255,.16); }
+  .rb svg { width: 20px; height: 20px; fill: currentColor; }
+  .rb.big { width: 60px; height: 60px; border-radius: 30px; margin: 0 18px; color: #fff;
+    background: -webkit-linear-gradient(top left, #ff6b8b, #8f5bff); box-shadow: 0 4px 16px rgba(255,107,139,.3); }
+  .rb.big svg { width: 26px; height: 26px; }
+  .rb .i-pause, .radio-card.want .rb .i-play { display: none; }
+  .radio-card.want .rb .i-pause { display: block; }
+  .radio-vol { display: flex; align-items: center; }
+  .rb.sm { width: 40px; height: 40px; border-radius: 20px; font-size: 22px; font-weight: 300; }
+  .rb.sm svg { width: 18px; height: 18px; }
+  .rb .i-muted, .radio-card.muted .rb .i-sound { display: none; }
+  .radio-card.muted .rb .i-muted { display: block; }
+  .radio-card.muted #rMute { color: #ff8fa6; background: rgba(255,107,139,.16); }
+  .vol-bar { flex: 1; height: 6px; border-radius: 3px; background: #262d39; margin: 0 8px; overflow: hidden; }
+  .vol-bar i { display: block; height: 100%; width: 100%; border-radius: 3px; background: -webkit-linear-gradient(left, #ff6b8b, #8f5bff); }
+  .radio-card.muted .vol-bar i { background: #4a5262; }
+  .vol-note { flex: 1; font-size: 10px; color: #5d6878; margin-left: 10px; line-height: 1.3; }
+  .radio-hint { font-size: 10px; color: #5d6878; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
   .eq { display: none; margin-left: 6px; height: 9px; }
   .eq i { display: inline-block; width: 2px; height: 9px; margin-right: 2px; background: #ff8fa6; vertical-align: bottom;
     -webkit-transform-origin: bottom; transform-origin: bottom; -webkit-animation: eq .9s ease-in-out infinite; animation: eq .9s ease-in-out infinite; }
@@ -269,7 +289,12 @@
   @-webkit-keyframes eq { 0%, 100% { -webkit-transform: scaleY(.3); } 50% { -webkit-transform: scaleY(1); } }
   @keyframes eq { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
   .radio-card.playing .eq { display: inline-block; }
-  .radio-card.playing .rbtn { display: none; }
+  @media (max-height: 660px) {              /* short screens: smaller radio */
+    .radio-logo { width: 44px; height: 44px; font-size: 18px; }
+    .radio-name { font-size: 14px; max-height: 18px; white-space: nowrap; text-overflow: ellipsis; }
+    .rb.big { width: 48px; height: 48px; } .rb { width: 38px; height: 38px; } .rb.sm { width: 34px; height: 34px; }
+    .radio-hint { display: none; }
+  }
   .bottom.solo { grid-template-columns: minmax(0, 1fr); }
   .bottom > .card { min-width: 0; overflow: hidden; }
 
@@ -290,6 +315,13 @@
   #gear { position: fixed; right: 14px; bottom: 14px; width: 34px; height: 34px; border-radius: 17px; z-index: 8;
     background: rgba(23,28,36,.85); border: 1px solid rgba(255,255,255,.08); color: #8a96a8; font-size: 18px;
     line-height: 32px; text-align: center; }
+  #netBtn { position: fixed; right: 14px; bottom: 56px; width: 34px; height: 34px; border-radius: 17px; z-index: 8;
+    background: rgba(23,28,36,.85); border: 1px solid rgba(255,255,255,.08); color: #8a96a8;
+    display: flex; align-items: center; justify-content: center; }
+  #netBtn svg { width: 18px; height: 18px; }
+  #netBtn .slash { display: none; }
+  #netBtn.off { color: #ff7a85; border-color: rgba(255,122,133,.5); background: rgba(60,20,26,.9); }
+  #netBtn.off .slash { display: inline; }
   #settings { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 40; background: #0e1116;
     overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 30px 0 40px; }
   #settings.on { display: block; }
@@ -358,11 +390,38 @@
       <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="sceneName"></div>
     </div>
-    <div class="card scene-card earth-card full" id="wEarth">
+    <div class="card scene-card earth-card wide" id="wEarth">
       <div id="earthMsg">Loading Earth…</div>
       <video id="earthVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="earthName" style="display:none"></div>
+    </div>
+    <div class="card radio-card" id="wRadio">
+      <div class="radio-head">
+        <div class="radio-label">RADIO<span class="eq"><i></i><i></i><i></i></span></div>
+        <div class="radio-list" id="radioListName"></div>
+      </div>
+      <div class="radio-top">
+        <div class="radio-logo" id="radioLogo">♪</div>
+        <div class="radio-txt">
+          <div class="radio-name" id="radioName">Loading stations…</div>
+          <div class="radio-meta" id="radioMeta"></div>
+        </div>
+      </div>
+      <div class="radio-ctl">
+        <div class="rb" id="rPrev"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></div>
+        <div class="rb big" id="rPlay"><svg class="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 4.5h4.2v15H6zM13.8 4.5H18v15h-4.2z"/></svg></div>
+        <div class="rb" id="rNext"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5v14l10.5-7z"/></svg></div>
+      </div>
+      <div class="radio-vol">
+        <div class="rb sm" id="rMute"><svg class="i-sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM15.5 8.2a5 5 0 0 1 0 7.6l-1.3-1.4a3.2 3.2 0 0 0 0-4.8zM18 5.4a9 9 0 0 1 0 13.2l-1.3-1.4a7.1 7.1 0 0 0 0-10.4z"/></svg><svg class="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4.5v15L7 15H3zM15 9.4l1.4-1.4 2.6 2.6 2.6-2.6L23 9.4 20.4 12l2.6 2.6-1.4 1.4-2.6-2.6-2.6 2.6-1.4-1.4 2.6-2.6z"/></svg></div>
+        <div class="rb sm" id="rDown">−</div>
+        <div class="vol-bar" id="volBar"><i id="volFill"></i></div>
+        <div class="rb sm" id="rUp">+</div>
+        <div class="vol-note" id="volNote" style="display:none">Volume: use the iPad's side buttons</div>
+      </div>
+      <div class="radio-hint" id="radioHint">swipe for next station</div>
+      <audio id="radioAudio" preload="none"></audio>
     </div>
     <div class="card todo-card wide" id="wTodos">
       <div class="label">To-do <span class="muted" style="float:right;text-transform:none;letter-spacing:0" id="clearDone">clear done</span></div>
@@ -373,18 +432,6 @@
 
   <div class="bottom" id="bottomRow">
     <div class="card tz-card" id="wWorld"><div class="tz" id="tz"></div></div>
-    <div class="card radio-card" id="wRadio">
-      <div class="radio-top">
-        <div class="radio-logo" id="radioLogo"></div>
-        <div class="radio-txt">
-          <div class="radio-label">RADIO<span class="eq"><i></i><i></i><i></i></span></div>
-          <div class="radio-name" id="radioName">Loading stations…</div>
-          <div class="radio-meta" id="radioMeta"></div>
-        </div>
-      </div>
-      <div class="radio-hint" id="radioHint">tap to play · swipe for next station</div>
-      <audio id="radioAudio" preload="none"></audio>
-    </div>
     <div class="timers" id="wTimers">
       <svg width="0" height="0" style="position:absolute"><defs>
         <linearGradient id="gFocus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient>
@@ -417,6 +464,9 @@
 
 <div id="night"><div id="nightTime"></div><div>Tap to wake</div></div>
 <div id="gear">⚙</div>
+<div id="netBtn" title="Internet on/off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+  <path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.6a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/>
+  <path class="slash" d="M4 3l16 18" stroke-width="2.4"/></svg></div>
 <div id="settings"><div class="set-wrap">
   <div class="set-head"><h2>Settings</h2><button class="sbtn primary" id="setDone">Done</button></div>
   <div class="set-title">Widgets</div><div class="set-sec" id="setWidgets"></div>
@@ -499,6 +549,7 @@
   var wakeUntil = 0, lastTodosJson = "";
 
   function getJSON(url, cb) {
+    if (netOff) { setTimeout(function () { cb(null); }, 0); return; }
     var x = new XMLHttpRequest();
     x.open("GET", url, true);
     x.timeout = 15000;
@@ -507,6 +558,7 @@
     x.send();
   }
   function getText(url, cb) {
+    if (netOff) { setTimeout(function () { cb(null); }, 0); return; }
     var x = new XMLHttpRequest(); x.open("GET", url, true); x.timeout = 10000;
     x.onload = function () { cb(x.status === 200 ? x.responseText : null); }; x.onerror = x.ontimeout = function () { cb(null); }; x.send();
   }
@@ -515,6 +567,7 @@
   function pad(n) { return n < 10 ? "0" + n : "" + n; }
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
   function on(k) { return !state.widgets || state.widgets[k] !== false; }
+  var netOff = !!store("netOff");            // the internet button: when off, nothing is downloaded at all
   function saveSettings() { store("settings", state); }
   state = loadSettings();
 
@@ -817,6 +870,7 @@
   var EARTH_SIZE = 360, earth = { frames: [], times: [], at: 0, idx: 0, loading: false, day: "" };
   function earthLoad() {
     if (earth.loading) return;
+    if (netOff) { if (!earth.frames.length) { $("earthMsg").textContent = "Internet is off"; $("earthMsg").style.display = "block"; } return; }
     earth.loading = true; earth.at = Date.now();
     getJSON("https://epic.gsfc.nasa.gov/api/natural", function (list) {
       if (!list || !list.length) { earth.loading = false; earthFail("Earth video needs internet"); return; }
@@ -877,6 +931,10 @@
   setInterval(earthStep, 1500);            // a new frame every 1.5 s, cross-faded
   function earthTick() {
     if (!on("earth")) return;
+    if (netOff) {                          // say why it's empty (EPIC photos already loaded keep turning)
+      if (state.earth_mode === "films") { if (filmOn || $("earthMsg").textContent !== "Internet is off") filmPlay(false); } else earthLoad();
+      return;
+    }
     if (state.earth_mode === "films") { if (!filmOn) filmPlay(); return; }
     if (Date.now() - earth.at > 60 * 60000) earthLoad();   // check for a new day hourly
   }
@@ -891,6 +949,7 @@
   var filmOn = false, filmIdx = Math.floor(Math.random() * FILMS.length), filmToken = 0, filmFails = 0, filmLastT = -1, filmLastAt = 0;
   function filmUrl(f) { return "https://images-assets.nasa.gov/video/" + encodeURIComponent(f[1]) + "/" + encodeURIComponent(f[1] + "~small.mp4"); }   // iOS 12 gets no data from NASA's 720p files; 360p plays
   function filmPlay(next) {
+    if (netOff) { filmStop(); $("earthMsg").textContent = "Internet is off"; $("earthMsg").style.display = "block"; $("earthName").style.display = "none"; return; }
     var v = $("earthVid"), card = $("wEarth"), token = ++filmToken;
     if (next) filmIdx = (filmIdx + 1) % FILMS.length;
     var f = FILMS[filmIdx], started = false;
@@ -1030,6 +1089,7 @@
   }
   function drawScene() {
     if (!on("scene")) return;
+    if (netOff) { if (sceneShown !== "off") { sceneMsg("Internet is off"); sceneShown = "off"; } return; }
     var sc = pickScene(), key = "live:" + sc.live.id;
     // Live pictures refresh every 2 minutes; otherwise only redraw when the choice changes.
     if (key === sceneShown && !(!sc.live.stream && Date.now() - sceneLoadedAt > 120000)) return;
@@ -1270,6 +1330,7 @@
   }
   function radioLoad(force) {
     var kind = state.radio_list || "in", cached = store("radioList");
+    if (netOff) { if (cached && cached.list.length) radioUse(cached.list, cached.kind); else radioShow("Internet is off", ""); return; }
     if (!force && cached && cached.kind === kind && Date.now() - cached.at < 86400000 && cached.list.length) { radioUse(cached.list, kind); return; }
     var h = 0;
     (function next() {
@@ -1308,13 +1369,16 @@
     if (!st) return;
     radioShow(st[0], [st[2], st[3] + (st[4] ? " " + st[4] + "k" : "")].filter(Boolean).join(" · "));
     var logo = $("radioLogo");
-    logo.innerHTML = esc((st[0].match(/[A-Za-z0-9]/) || ["♪"])[0].toUpperCase()) + (st[5] ? '<img alt="">' : "") + '<div class="rbtn">▶</div>';
-    if (st[5]) { var im = logo.querySelector("img"); im.onerror = function () { im.parentNode && im.parentNode.removeChild(im); }; im.src = st[5]; }
-    $("radioHint").textContent = (radioWant ? "tap to pause" : "tap to play") + " · swipe for station " + (radio.i + 1) + "/" + radio.list.length;
-    var c = $("wRadio"); c.className = c.className.replace(/\s*\bplaying\b/g, "") + (radioWant && !radioAudio.paused ? " playing" : "");
+    logo.innerHTML = esc((st[0].match(/[A-Za-z0-9]/) || ["♪"])[0].toUpperCase()) + (st[5] && !netOff ? '<img alt="">' : "");
+    if (st[5] && !netOff) { var im = logo.querySelector("img"); im.onerror = function () { im.parentNode && im.parentNode.removeChild(im); }; im.src = st[5]; }
+    $("radioHint").textContent = "station " + (radio.i + 1) + " of " + radio.list.length + " · swipe to change";
+    var names = {}; for (var k = 0; k < RADIO_LISTS.length; k++) names[RADIO_LISTS[k][0]] = RADIO_LISTS[k][1];
+    $("radioListName").textContent = names[state.radio_list || "in"] || "";
+    var c = $("wRadio"); c.className = c.className.replace(/\s*\b(playing|want)\b/g, "") + (radioWant ? " want" : "") + (radioWant && !radioAudio.paused ? " playing" : "");
   }
   function radioPlay() {
     var st = radio.list[radio.i];
+    if (netOff) { toast("Internet is off: tap the Wi-Fi button to turn it on"); return; }
     if (!st) return;
     radioWant = true; store("radioLast", st[6]);
     var token = ++radioBusy;
@@ -1349,11 +1413,49 @@
       sx = null;
       if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; radioSkip(dx < 0 ? 1 : -1); }
     });
-    c.addEventListener("click", function () {
-      if (swiped) { swiped = false; return; }
-      if (radioWant) radioStop(); else radioPlay();
-    });
+    c.addEventListener("click", function () { swiped = false; });
+    function btn(id, fn) {
+      $(id).addEventListener("click", function (e) { e.stopPropagation(); if (swiped) { swiped = false; return; } fn(); });
+    }
+    btn("rPlay", function () { if (radioWant) radioStop(); else radioPlay(); });
+    btn("rPrev", function () { radioSkip(-1); });
+    btn("rNext", function () { radioSkip(1); });
+    // Volume. iOS doesn't let a web page set the volume (only the side buttons can), so there it's mute only.
+    var probe = document.createElement("audio"); probe.volume = 0.5;
+    var volOK = Math.abs(probe.volume - 0.5) < 0.01, vol = store("radioVol");
+    if (typeof vol !== "number" || vol < 0 || vol > 1) vol = 1;
+    function volDraw() {
+      var muted = !!store("radioMuted");
+      radioAudio.muted = muted;
+      if (volOK) radioAudio.volume = vol;
+      $("volFill").style.width = Math.round((volOK ? vol : 1) * 100) + "%";
+      c.className = c.className.replace(/\s*\bmuted\b/g, "") + (muted ? " muted" : "");
+    }
+    if (!volOK) { $("rDown").style.display = $("rUp").style.display = $("volBar").style.display = "none"; $("volNote").style.display = "block"; }
+    btn("rMute", function () { store("radioMuted", !store("radioMuted")); volDraw(); });
+    btn("rDown", function () { vol = Math.max(0, Math.round((vol - 0.1) * 10) / 10); store("radioVol", vol); store("radioMuted", false); volDraw(); });
+    btn("rUp", function () { vol = Math.min(1, Math.round((vol + 0.1) * 10) / 10); store("radioVol", vol); store("radioMuted", false); volDraw(); });
+    volDraw();
   })();
+
+  /* ---------- internet on/off: one button stops every download (videos, radio, weather, pictures, updates) ---------- */
+  function netDraw() { $("netBtn").className = netOff ? "off" : ""; }
+  function setNet(off) {
+    netOff = off; store("netOff", off); netDraw();
+    if (off) {
+      radioStop(); radioDraw();
+      sceneShown = null; drawScene();
+      if (state.earth_mode === "films") filmPlay(false);   // stops the film and says why
+      toast("Internet off: nothing is downloading");
+    } else {
+      sceneShown = null; drawScene();
+      if (on("earth")) earthMode();
+      loadWeather(); radioLoad(false);
+      toast("Internet on");
+    }
+  }
+  $("netBtn").addEventListener("click", function () { setNet(!netOff); });
+  netDraw();
   window.radioSkip = radioSkip;   // for testing
 
   /* ---------- widget visibility ---------- */
@@ -1368,9 +1470,11 @@
     var timers = on("timer") || on("timer2");
     $("wTimers").className = "timers" + (on("timer") && on("timer2") ? "" : " one") + (timers ? "" : " hide");
     show("wRadio", on("radio"));
-    var nb = (on("world") ? 1 : 0) + (on("radio") ? 1 : 0) + (timers ? 1 : 0);
-    $("bottomRow").className = "bottom" + (nb === 3 ? " r3" : nb === 2 ? (on("radio") ? " r2" : "") : " solo") + (nb ? "" : " hide");
-    show("main", on("clock") || on("weather") || on("earth") || on("scene") || on("todos"));
+    var ec = $("wEarth");                     // Earth video: two columns with the radio beside it, the full row without
+    ec.className = ec.className.replace(/\s*\b(wide|full)\b/g, "") + (on("radio") ? " wide" : " full");
+    var nb = (on("world") ? 1 : 0) + (timers ? 1 : 0);
+    $("bottomRow").className = "bottom" + (nb === 2 ? " r2" : " solo") + (nb ? "" : " hide");
+    show("main", on("clock") || on("weather") || on("earth") || on("scene") || on("todos") || on("radio"));
   }
 
   function render() {
@@ -1506,10 +1610,10 @@
   setInterval(earthTick, 60000);
   setInterval(loadWeather, 15 * 60 * 1000);
   setInterval(function () { drawZones(); drawScene(); }, 30000);
-  window.addEventListener("online", function () { sceneShown = null; drawScene(); });
+  window.addEventListener("online", function () { if (!netOff) { sceneShown = null; drawScene(); } });
   setInterval(videoWatch, 10000);
   // Look for a new version of the page every hour (needs internet).
-  setInterval(function () { try { if (window.applicationCache && window.applicationCache.status !== 0) window.applicationCache.update(); } catch (e) {} }, 3600000);
+  setInterval(function () { if (netOff) return; try { if (window.applicationCache && window.applicationCache.status !== 0) window.applicationCache.update(); } catch (e) {} }, 3600000);
 })();
 </script>
 </body>
