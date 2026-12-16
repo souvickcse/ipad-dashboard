@@ -377,6 +377,28 @@
   .city-res span { color: #8a96a8; font-size: 13px; }
   .set-foot { text-align: center; font-size: 12px; color: #5d6878; margin-top: 10px; }
 
+  /* landscape with clock, weather, top-right card, Earth video and radio: the top-right card runs down into the
+     middle row and the radio takes the half below it (grid in half-rows) */
+  @media (orientation: landscape) {
+    .main.split { grid-template-rows: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr);
+      grid-template-areas: "c w s" "c w s" "e e s" "e e r"; }
+    .main.split #wClock { grid-area: c; } .main.split #wWeather { grid-area: w; } .main.split #wScene { grid-area: s; }
+    .main.split #wEarth { grid-area: e; } .main.split #wRadio { grid-area: r; }
+    /* half-height radio: logo and name on one line, buttons below; volume is mute only here */
+    .main.split .radio-card { padding: 9px 12px; justify-content: space-between; }
+    .main.split .radio-head { display: none; }
+    .main.split .radio-logo { width: 48px; height: 48px; border-radius: 11px; font-size: 19px; margin-right: 10px; }
+    .main.split .radio-label2 { display: flex; }
+    .main.split .radio-name { font-size: 16px; max-height: 20px; white-space: nowrap; text-overflow: ellipsis; }
+    .main.split .radio-meta { font-size: 11px; margin-top: 2px; }
+    .main.split .radio-ctl { border-top: 0; padding-top: 0; }
+    .main.split .rb { width: 38px; height: 38px; } .main.split .rb.big { width: 46px; height: 46px; }
+    .main.split .rb svg { width: 16px; height: 16px; } .main.split .rb.big svg { width: 20px; height: 20px; }
+    .main.split .radio-vol { display: none !important; }
+  }
+  .radio-label2 { display: none; align-items: center; font-size: 10px; font-weight: 700; letter-spacing: .2em; color: #7fb6ff; margin-bottom: 2px; }
+  #radioHint2 { font-weight: 400; letter-spacing: 0; color: #5d6878; margin-left: auto; padding-left: 8px; }
+
   /* portrait */
   @media (orientation: portrait) {
     .main { grid-template-columns: 1fr 1fr; }
@@ -436,6 +458,7 @@
       <div class="radio-top">
         <div class="radio-logo" id="radioLogo">♪</div>
         <div class="radio-txt">
+          <div class="radio-label2">RADIO<span class="eq"><i></i><i></i><i></i></span><span id="radioHint2"></span></div>
           <div class="radio-name" id="radioName">Loading stations…</div>
           <div class="radio-meta" id="radioMeta"></div>
         </div>
@@ -1539,7 +1562,7 @@
     if (st[5] && !netOff) { var im = logo.querySelector("img"); im.onerror = function () { im.parentNode && im.parentNode.removeChild(im); };
       im.onload = function () { if (im.naturalWidth > 8) im.className = "ok"; else im.onerror(); };   // shown once a real logo has loaded
       im.src = st[5]; } }
-    $("radioHint").textContent = (radio.i + 1) + " / " + radio.list.length;
+    $("radioHint").textContent = $("radioHint2").textContent = (radio.i + 1) + " / " + radio.list.length;
     var names = {}; for (var k = 0; k < RADIO_LISTS.length; k++) names[RADIO_LISTS[k][0]] = RADIO_LISTS[k][1];
     $("radioListName").textContent = names[state.radio_list || "in"] || "";
     var c = $("wRadio"); c.className = c.className.replace(/\s*\b(playing|want)\b/g, "") + (radioWant ? " want" : "") + (radioWant && !radioAudio.paused ? " playing" : "");
@@ -1647,6 +1670,8 @@
     var nb = (on("world") ? 1 : 0) + (timers ? 1 : 0);
     $("bottomRow").className = "bottom" + (nb === 2 ? " r2" : " solo") + (nb ? "" : " hide");
     show("main", on("clock") || on("weather") || on("earth") || on("scene") || on("todos") || on("radio"));
+    var split = on("clock") && on("weather") && on("scene") && on("earth") && on("radio") && !on("todos");
+    $("main").className = $("main").className.replace(/\s*\bsplit\b/g, "") + (split ? " split" : "");
   }
 
   function render() {
