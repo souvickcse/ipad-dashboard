@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video test</title>
+<style>
+  body { background: #0e1116; color: #e8ecf1; font: 14px -apple-system, Helvetica, sans-serif; margin: 16px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p { color: #8a96a8; margin: 0 0 12px; }
+  table { border-collapse: collapse; width: 100%; }
+  td { padding: 6px 8px; border-bottom: 1px solid #222935; vertical-align: top; }
+  td.r { font-weight: 700; white-space: nowrap; }
+  .ok { color: #6fe0b4; } .bad { color: #ff7a85; } .wait { color: #ffcf7f; }
+  video { width: 320px; height: 180px; background: #000; display: block; margin: 10px 0; }
+  button { font-size: 16px; padding: 10px 18px; border-radius: 10px; border: 0; background: #4f9cf9; color: #fff; }
+</style>
+</head>
+<body>
+<h1>Video test</h1>
+<p>Tries each video for up to 25 seconds, one after another (about 3 minutes). Leave it open, then take a screenshot.</p>
+<button id="go">Run again (tap)</button>
+<video id="v" muted playsinline webkit-playsinline></video>
+<table id="t"></table>
+<p id="ua"></p>
+<script>
+/* ES5 only (iOS 12). Each test: does the video get metadata and play (currentTime moves)? */
+var N = "https://images-assets.nasa.gov/video/";
+function nasa(id, q) { return N + encodeURIComponent(id) + "/" + encodeURIComponent(id + "~" + q + ".mp4"); }
+var A = "NHQ_2020_1221_Earth Views", B = "jsc2023m000111_Earth_in_4K_Space_Station_Expedition_67_68_Edition";
+var TESTS = [
+  ["Control MP4 (test-videos.co.uk)", "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4"],
+  ["Control HLS (Apple sample)", "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8"],
+  ["NASA 2023 film 720p (no spaces)", nasa(B, "medium")],
+  ["NASA 2023 film 360p", nasa(B, "small")],
+  ["NASA 2023 film mobile", nasa(B, "mobile")],
+  ["NASA 2023 film preview", nasa(B, "preview")],
+  ["NASA 2020 film 720p (spaces)", nasa(A, "medium")],
+  ["NASA 2020 film mobile", nasa(A, "mobile")]
+];
+var NET = ["empty", "idle", "loading", "no source"], READY = ["nothing", "metadata", "frame", "future", "enough"];
+var v = document.getElementById("v"), t = document.getElementById("t"), run = 0;
+document.getElementById("ua").textContent = navigator.userAgent;
+function row(i, cls, txt) { document.getElementById("r" + i).className = "r " + cls; document.getElementById("r" + i).textContent = txt; }
+function start() {
+  var my = ++run, html = "";
+  for (var i = 0; i < TESTS.length; i++) html += '<tr><td id="r' + i + '" class="r wait">waiting</td><td>' + TESTS[i][0] + '<br><small id="d' + i + '"></small></td></tr>';
+  t.innerHTML = html;
+  (function next(i) {
+    if (my !== run || i >= TESTS.length) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} return; }
+    var t0 = Date.now(), meta = 0, done = false, firstT = -1;
+    row(i, "wait", "testing…");
+    v.onloadedmetadata = function () { meta = Date.now() - t0; };
+    v.onerror = function () { finish("bad", "ERROR " + (v.error ? v.error.code : "?")); };
+    v.src = TESTS[i][1];
+    try { var p = v.play(); if (p && p.catch) p.catch(function (e) { document.getElementById("d" + i).textContent += " play(): " + e.name; }); } catch (e) {}
+    var iv = setInterval(function () {
+      if (done) return;
+      document.getElementById("d" + i).textContent = NET[v.networkState] + " · " + READY[v.readyState] + " · t=" + v.currentTime.toFixed(1) +
+        " · " + v.videoWidth + "x" + v.videoHeight + (v.paused ? " · paused" : "") + " · " + Math.round((Date.now() - t0) / 1000) + "s";
+      if (firstT < 0 && v.currentTime > 0) firstT = v.currentTime;
+      if (firstT >= 0 && v.currentTime > firstT + 1.5) finish("ok", "PLAYS (meta " + (meta / 1000).toFixed(1) + "s)");
+      else if (Date.now() - t0 > 25000) finish("bad", meta ? "metadata, no play" : "no data");
+    }, 500);
+    function finish(cls, txt) {
+      if (done) return; done = true; clearInterval(iv); row(i, cls, txt);
+      v.onloadedmetadata = v.onerror = null;
+      setTimeout(function () { next(i + 1); }, 500);
+    }
+  })(0);
+}
+document.getElementById("go").addEventListener("click", function () { start(); });
+start();
+</script>
+</body>
+</html>
