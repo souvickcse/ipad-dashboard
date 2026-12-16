@@ -164,6 +164,10 @@
   .earth-card canvas { position: absolute; top: 50%; left: 50%; opacity: 0;
     -webkit-transition: opacity 1.2s ease-in-out; transition: opacity 1.2s ease-in-out; }
   .earth-card canvas.on { opacity: 1; }
+  .earth-card video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: none; background: #000; }
+  .earth-card.films video { display: block; }
+  .earth-card.films canvas { display: none; }
+  .earth-card .scene-name { z-index: 2; }
 
   /* timers (bottom row): tap the ring to start / pause */
   .timers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 10px; min-width: 0; }
@@ -347,6 +351,7 @@
     </div>
     <div class="card scene-card earth-card" id="wEarth">
       <div id="earthMsg">Loading Earth…</div>
+      <video id="earthVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="scene-name" id="earthName" style="display:none"></div>
     </div>
     <div class="card scene-card full" id="wScene">
@@ -429,6 +434,10 @@
   <div class="set-sec">
     <div class="set-row"><span>Stations</span><select id="setRadio"></select></div>
   </div>
+  <div class="set-title">Earth card</div>
+  <div class="set-sec">
+    <div class="set-row"><span>Show</span><select id="setEarth"></select></div>
+  </div>
   <div class="set-title">Night mode</div>
   <div class="set-sec">
     <div class="set-row"><span>Dim the screen at night</span><div class="switch" id="setNight"></div></div>
@@ -453,7 +462,7 @@
     widgets: { clock: true, weather: true, earth: true, scene: true, timer: true, timer2: true, radio: true, todos: false, world: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
-    strip_start: 17, strip_end: 3, radio_list: "in",
+    strip_start: 17, strip_end: 3, radio_list: "in", earth_mode: "films",
     scene: "video",
     night_enabled: true, night_start: 23, night_end: 7
   };
@@ -794,6 +803,7 @@
     for (var i = 0; i < old.length; i++) card.removeChild(old[i]);
     earth.frames = frames; earth.times = times; earth.day = day; earth.idx = 0;
     for (var j = 0; j < frames.length; j++) card.insertBefore(frames[j], $("earthName"));
+    if (state.earth_mode === "films") return;
     $("earthMsg").style.display = "none"; $("earthName").style.display = "block";
     earthSize(); earthStep();
   }
@@ -807,7 +817,7 @@
   window.addEventListener("resize", earthSize);
   function earthStep() {
     var n = earth.frames.length;
-    if (!n || !on("earth") || $("night").className) return;
+    if (!n || !on("earth") || $("night").className || state.earth_mode === "films") return;
     var prev = earth.frames[(earth.idx + n - 1) % n], cur = earth.frames[earth.idx % n];
     if (prev !== cur) prev.className = "";
     cur.className = "on";
@@ -817,7 +827,79 @@
     earth.idx = (earth.idx + 1) % n;
   }
   setInterval(earthStep, 1500);            // a new frame every 1.5 s, cross-faded
-  function earthTick() { if (on("earth") && Date.now() - earth.at > 60 * 60000) earthLoad(); }   // check for a new day hourly
+  function earthTick() {
+    if (!on("earth")) return;
+    if (state.earth_mode === "films") { if (!filmOn) filmPlay(); return; }
+    if (Date.now() - earth.at > 60 * 60000) earthLoad();   // check for a new day hourly
+  }
+  /* Earth from space films: NASA's public-domain "Earth Views" from the space station (images.nasa.gov),
+     40-50 minute MP4s. Plays muted from a random point, moves to another film at the end; tap for another. */
+  var EARTH_MODES = [["films", "Earth from space: NASA films from the space station"], ["epic", "Spinning Earth: NASA EPIC photos"]];
+  var FILMS = [
+    ["Earth Views from the ISS", "NHQ_2020_1221_Earth Views"],
+    ["4K Earth Views, Extended Cut", "jsc2021m000138_4K_Earth_Views_Extended_Cut_for_Earth_Day_ 2021_210422-4KMP4"],
+    ["Earth in 4K, Expedition 67-68", "jsc2023m000111_Earth_in_4K_Space_Station_Expedition_67_68_Edition"]
+  ];
+  var filmOn = false, filmIdx = Math.floor(Math.random() * FILMS.length), filmToken = 0, filmFails = 0, filmLastT = -1, filmLastAt = 0;
+  function filmUrl(f) { return "https://images-assets.nasa.gov/video/" + encodeURIComponent(f[1]) + "/" + encodeURIComponent(f[1] + "~small.mp4"); }
+  function filmPlay(next) {
+    var v = $("earthVid"), card = $("wEarth"), token = ++filmToken;
+    if (next) filmIdx = (filmIdx + 1) % FILMS.length;
+    var f = FILMS[filmIdx], started = false;
+    filmOn = true;
+    card.className = card.className.replace(/\s*\bfilms\b/g, "") + " films";
+    $("earthMsg").textContent = "Loading film…"; $("earthMsg").style.display = "block";
+    v.muted = true; v.setAttribute("muted", "");
+    v.onloadedmetadata = function () {   // start somewhere random in the film, not always at the opening titles
+      if (token !== filmToken) return;
+      if (v.duration > 600) { try { v.currentTime = 60 + Math.random() * (v.duration - 300); } catch (e) {} }
+    };
+    v.onplaying = function () {
+      if (token !== filmToken) return;
+      if (!started) {
+        started = true; filmFails = 0;
+        $("earthMsg").style.display = "none"; $("earthName").style.display = "block";
+        $("earthName").innerHTML = '<span class="live">From space</span>' + esc(f[0]) + ' <i>· NASA</i>';
+      }
+      filmLastT = v.currentTime; filmLastAt = Date.now();
+    };
+    v.onended = function () { if (token === filmToken) filmPlay(true); };
+    v.onerror = function () { if (token === filmToken) filmFail(); };
+    v.src = filmUrl(f);
+    try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+    setTimeout(function () { if (token === filmToken && !started) filmFail(); }, 30000);
+  }
+  function filmFail() {
+    if (++filmFails < FILMS.length) { filmPlay(true); return; }   // try the other films
+    filmStop(); filmFails = 0;
+    $("earthMsg").textContent = "Films need internet"; $("earthMsg").style.display = "block";
+    setTimeout(function () { if (state.earth_mode === "films" && on("earth")) filmPlay(true); }, 5 * 60000);
+  }
+  function filmStop() {
+    var v = $("earthVid"), card = $("wEarth");
+    filmOn = false; filmToken++;
+    v.onplaying = v.onended = v.onerror = v.onloadedmetadata = null;
+    if (v.getAttribute("src")) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) {} }
+    card.className = card.className.replace(/\s*\bfilms\b/g, "");
+  }
+  function filmWatch() {   // pause while the screen is dimmed; restart a film that froze
+    if (!filmOn) return;
+    var v = $("earthVid");
+    if ($("night").className || !on("earth")) { if (!v.paused) v.pause(); filmLastAt = Date.now(); return; }
+    if (v.paused && filmLastT >= 0) { try { v.play(); } catch (e) {} }
+    if (v.currentTime !== filmLastT) { filmLastT = v.currentTime; filmLastAt = Date.now(); return; }
+    if (filmLastT >= 0 && Date.now() - filmLastAt > 45000) filmPlay(true);
+  }
+  setInterval(filmWatch, 10000);
+  function earthMode() {
+    if (state.earth_mode === "films") { filmPlay(false); }
+    else {
+      filmStop();
+      if (earth.frames.length) { $("earthMsg").style.display = "none"; $("earthName").style.display = "block"; earthSize(); earthStep(); }
+      else { $("earthMsg").textContent = "Loading Earth…"; $("earthMsg").style.display = "block"; $("earthName").style.display = "none"; earth.at = 0; earthLoad(); }
+    }
+  }
+  $("wEarth").addEventListener("click", function () { if (state.earth_mode === "films") filmPlay(true); });   // tap: next film
   var vidLastT = 0, vidLastAt = 0;
   function stopVideo() {
     var v = $("sceneVid");
@@ -1281,6 +1363,7 @@
 
     fillSelect("setScene", SCENE_NAMES, state.scene);
     fillSelect("setRadio", RADIO_LISTS, state.radio_list);
+    fillSelect("setEarth", EARTH_MODES, state.earth_mode);
     $("setNight").className = "switch" + (state.night_enabled !== false ? " on" : "");
     fillSelect("nightFrom", HOURS, state.night_start); fillSelect("nightTo", HOURS, state.night_end);
   }
@@ -1305,6 +1388,7 @@
     }
   });
   $("setScene").addEventListener("change", function () { state.scene = this.value; changed(); });
+  $("setEarth").addEventListener("change", function () { state.earth_mode = this.value; saveSettings(); earthMode(); });
   $("setRadio").addEventListener("change", function () { state.radio_list = this.value; saveSettings(); radioLoad(true); });
   $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
   $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });

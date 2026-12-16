@@ -2,7 +2,7 @@
 
 A single-page dashboard for an old iPad (iOS 12 Safari, ES5 only). No server and no Mac needed:
 
-- Clock, weather (Open-Meteo, no API key), a spinning-Earth video (NASA EPIC photos played as a loop), a live-view card
+- Clock, weather (Open-Meteo, no API key), an Earth card (NASA films from the space station, or NASA EPIC photos played as a spinning globe), a live-view card
   (road-camera video, or Earth over Asia from the Himawari-9 satellite), focus timer and a
   count-up timer, radio, to-do list and a time-zone strip.
 - Settings (⚙ bottom-right) are saved on the iPad.
