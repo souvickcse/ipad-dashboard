@@ -23,7 +23,6 @@
   }
 </script>
 <script src="weather-icons.js"></script>
-<script src="cams.js"></script>
 <script src="streams.js"></script>
 <style>
   /* Written for Safari 12 (iOS 12): no flex `gap`, no :is(), no aspect-ratio. */
@@ -452,7 +451,7 @@
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3, radio_list: "in",
-    scene: "rotate",
+    scene: "video",
     night_enabled: true, night_start: 23, night_end: 7
   };
   function loadSettings() {
@@ -469,7 +468,7 @@
       if (!s.widgets.hasOwnProperty("street")) s.widgets.street = s.widgets.iss;
       delete s.widgets.iss;
     }
-    if (s.scene === "street") s.scene = "rotate";             // street view moved out of the scene card
+    if (s.scene && s.scene !== "video" && s.scene !== "earth-asia") s.scene = "video";   // only these two scenes remain
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
     delete out.widgets.quote;                                 // the quote card was removed
@@ -695,10 +694,7 @@
     todos = keep; saveTodos();
   });
 
-  /* ---------- scene card: live views, or pixel-art scenes ---------- */
-  var SCENES = [["aquarium", "Aquarium"], ["fireplace", "Fireplace"], ["rain", "Rainy window"], ["city", "Night city"]];
-  function fw(cam) { return "https://www.foto-webcam.eu/webcam/" + cam + "/current/816.jpg"; }
-  // Live views: still pictures that the source updates every ~10 minutes.
+  /* ---------- scene card: live road-camera video, or Earth over Asia ---------- */
   // Places with lots of street-level photos; a random spot near one is picked each time.
   var STREET_PLACES = [
     ["Tokyo", "Japan", 35.68, 139.76], ["Kyoto", "Japan", 35.01, 135.77], ["Seoul", "South Korea", 37.57, 126.98],
@@ -718,44 +714,17 @@
     ["Melbourne", "Australia", -37.81, 144.96], ["Auckland", "New Zealand", -36.85, 174.76]
   ];
   var LIVE = [
-    { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true },
-    { id: "earth-americas", name: "Earth over the Americas", credit: "NOAA GOES", sat: true,
-      url: "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/678x678.jpg" },
+    { id: "earth-asia", name: "Earth over Asia", credit: "Himawari-9", sat: true }
   ];
-  function camHour(tz) {
-    try { return +new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", hour12: false }).format(new Date()) % 24; } catch (e) { return 12; }
-  }
   function camTime(tz) {
     try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date()); } catch (e) { return ""; }
   }
-  // ~300 foto-webcam.eu cameras (cams.js). All are in the Alps area, so one sun position covers them.
-  var CAM_LIST = window.CAMS || [];
-  function camObj(c) {
-    return { id: c[0], name: c[1] + (c[2] ? ", " + c[2] : ""), credit: "foto-webcam.eu", tz: "Europe/Vienna", url: fw(c[0]), cam: true };
-  }
-  function camById(id) { for (var i = 0; i < CAM_LIST.length; i++) if (CAM_LIST[i][0] === id) return camObj(CAM_LIST[i]); return null; }
   function sunElevation(lat, lon) {   // degrees above the horizon, good to about a degree
     var d = new Date(), D = Math.PI / 180;
     var day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000;
     var decl = -23.44 * Math.cos(2 * Math.PI / 365 * (day + 10)) * D;
     var ha = ((d.getUTCHours() + d.getUTCMinutes() / 60 + lon / 15) - 12) * 15 * D;
     return Math.asin(Math.sin(lat * D) * Math.sin(decl) + Math.cos(lat * D) * Math.cos(decl) * Math.cos(ha)) / D;
-  }
-  function camPool() {   // in the dark, only cameras low enough to look at lit towns and valleys
-    var night = sunElevation(47.3, 12) < -4, out = [];
-    for (var i = 0; i < CAM_LIST.length; i++) if (!night || CAM_LIST[i][5] < 1000) out.push(CAM_LIST[i]);
-    return out;
-  }
-  var camSeen = store("camSeen") || [];
-  function randomCam() {   // a camera not shown recently
-    var pool = camPool(), fresh = [];
-    if (!pool.length) return null;
-    for (var i = 0; i < pool.length; i++) if (camSeen.indexOf(pool[i][0]) < 0) fresh.push(pool[i]);
-    if (!fresh.length) { camSeen = []; fresh = pool; }
-    var c = fresh[Math.floor(Math.random() * fresh.length)];
-    camSeen.push(c[0]); if (camSeen.length > 150) camSeen.shift();
-    store("camSeen", camSeen);
-    return camObj(c);
   }
   // Live video: scenic road cameras in California, Norway and Delaware (streams.js), plain HLS that iOS plays itself.
   var STREAM_LIST = window.STREAMS || [], streamSeen = store("streamSeen") || [];
@@ -777,54 +746,24 @@
     store("streamSeen", streamSeen);
     return streamObj(x);
   }
-  // Free live TV: news channels streamed openly by the broadcasters themselves. Plays muted; tap for sound,
-  // swipe the card to change channel.
-  var TV = [
-    ["Al Jazeera English", "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8"],
-    ["DW News", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/stream03/streamPlaylist.m3u8"],
-    ["France 24 English", "https://live.france24.com/hls/live/2037218-b/F24_EN_HI_HLS/master_5000.m3u8"],
-    ["NDTV 24x7", "https://web-ndtv24x7-uk.akamaized.net/hls/live/2109290/ndtv24x7uk/master.m3u8"],
-    ["NDTV India", "https://backupndtvindiaelemarchana.akamaized.net/hls/live/2004134/ndtvindia/master_1.m3u8"]
-  ];
-  function tvObj(n) { n = ((n % TV.length) + TV.length) % TV.length; return { id: "tv:" + n, n: n, name: TV[n][0], url: TV[n][1], stream: true, tv: true }; }
-  var tvSound = false, tvFails = 0;
-  function tvLabel(cam) {
-    $("sceneName").innerHTML = '<span class="live">Live TV</span>' + esc(cam.name) + ' <i>· ' + (tvSound ? "🔊 tap to mute" : "🔇 tap for sound") + ' · swipe for next channel</i>';
-  }
   var liveSlot = -1, liveItem = null;
-  function nextLive() {   // mostly live video from wherever it's daytime; otherwise webcams, ~1 in 6 Earth
-    if (Math.random() < 0.65) { var vs = randomStream(false); if (vs) return vs; }
-    var r = Math.random();
-    if (r < 0.09 || !CAM_LIST.length) return LIVE[0];
-    if (r < 0.17) return LIVE[1];
-    return randomCam() || LIVE[0];
-  }
   function pad2(n) { return (n < 10 ? "0" : "") + n; }
   function himawariUrl(back) {   // the satellite publishes ~30 min late, in 10-minute steps
     var t = new Date(Math.floor((Date.now() - (40 + back * 10) * 60000) / 600000) * 600000);
     return { t: t, url: "https://himawari8-dl.nict.go.jp/himawari8/img/D531106/1d/550/" + t.getUTCFullYear() + "/" +
       pad2(t.getUTCMonth() + 1) + "/" + pad2(t.getUTCDate()) + "/" + pad2(t.getUTCHours()) + pad2(t.getUTCMinutes()) + "00_0_0.png" };
   }
-  var sceneManual = null, sceneManualUntil = 0, sceneShown = null, sceneLoadedAt = 0, liveLoading = null;
-  function pickScene() {
-    var pick = state.scene || "rotate", slot = Math.floor(Date.now() / 600000), i;   // a new view every 10 min
-    if (sceneManual !== null && Date.now() < sceneManualUntil) return sceneManual;
-    if (pick === "rotate" || pick === "video") {
-      if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = (pick === "video" && randomStream(true)) || nextLive(); }
-      return { live: liveItem };
-    }
-    if (pick === "pixel") return { pixel: slot % SCENES.length };
-    if (/^tv:\d+$/.test(pick)) return { live: tvObj(+pick.slice(3)) };
-    for (i = 0; i < LIVE.length; i++) if (LIVE[i].id === pick) return { live: LIVE[i] };
-    var cm = camById(pick); if (cm) return { live: cm };
-    for (i = 0; i < SCENES.length; i++) if (SCENES[i][0] === pick) return { pixel: i };
-    return { pixel: 0 };
+  var sceneShown = null, sceneLoadedAt = 0, liveLoading = null;
+  function pickScene() {   // Earth over Asia, or live video: a new camera every 10 min
+    var slot = Math.floor(Date.now() / 600000);
+    if (state.scene === "earth-asia") return { live: LIVE[0] };
+    if (slot !== liveSlot || !liveItem) { liveSlot = slot; liveItem = randomStream(true) || LIVE[0]; }
+    return { live: liveItem };
   }
-  function showPixel(idx, note) {
-    stopVideo();
-    $("sceneImg").className = "";
-    $("sceneImg").src = "scenes/" + SCENES[idx][0] + ".gif";
-    $("sceneName").innerHTML = esc(SCENES[idx][1]) + (note ? ' <i>· ' + esc(note) + '</i>' : '');
+  function sceneMsg(text) {
+    stopVideo(); liveLoading = null;
+    $("sceneImg").removeAttribute("src");
+    $("sceneName").innerHTML = esc(text);
   }
   var MONTHS3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   // Street view card: Panoramax (open, free, no account; photos CC BY-SA).
@@ -900,26 +839,18 @@
       if (liveLoading !== token) return;
       window.lastVideoError = [cam.name, e ? e.type : "timeout", v.error ? v.error.code + " " + v.error.message : "", v.getAttribute("src")];
       stopVideo();
-      if (cam.tv) {   // channel hiccup or down: retry quickly at first, then once a minute
-        liveLoading = null; tvFails++;
-        $("sceneImg").style.visibility = "hidden";
-        $("sceneName").innerHTML = '<span class="live">Live TV</span>' + esc(cam.name) + ' <i>· not available right now, retrying…</i>';
-        setTimeout(function () { if (sceneShown === "live:" + cam.id) { sceneShown = null; drawScene(); } }, tvFails < 4 ? 3000 : 60000);
-        return;
-      }
-      var o = (tries || 0) < 2 ? randomStream(state.scene === "video") : null;        // try another camera, then fall back to pictures
-      if (!o) o = randomCam() || LIVE[0];
+      var o = (tries || 0) < 2 ? randomStream(true) : null;        // try another camera, then Earth over Asia
+      if (!o) o = LIVE[0];
       liveItem = o; sceneShown = "live:" + o.id;
       if (o.stream) showStream(o, (tries || 0) + 1); else showLive(o);
     }
-    v.muted = !(cam.tv && tvSound); if (v.muted) v.setAttribute("muted", ""); else v.removeAttribute("muted"); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+    v.muted = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
     v.onplaying = function () {
       if (liveLoading !== token) return;
       if (!ok) {
         ok = true;
         v.style.display = "block"; $("sceneImg").style.visibility = "hidden";
-        if (cam.tv) { tvFails = 0; tvLabel(cam); }
-        else $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· ' + esc(camTime(cam.tz) + " there · ") + esc(cam.credit) + '</i>';
+        $("sceneName").innerHTML = '<span class="live">Live video</span>' + esc(cam.name) + ' <i>· ' + esc(camTime(cam.tz) + " there · ") + esc(cam.credit) + '</i>';
       }
       vidLastT = v.currentTime; vidLastAt = Date.now(); sceneLoadedAt = Date.now();
     };
@@ -932,7 +863,6 @@
     var v = $("sceneVid");
     if (v.style.display !== "block") return;
     if ($("night").className) { if (!v.paused) v.pause(); vidLastAt = Date.now(); return; }
-    if (v.paused && v.muted === false && !tvSound) v.muted = true;
     if (v.paused) { try { v.play(); } catch (e) {} }
     if (v.currentTime !== vidLastT) { vidLastT = v.currentTime; vidLastAt = Date.now(); return; }
     if (Date.now() - vidLastAt > 40000) { liveItem = null; liveSlot = -1; sceneShown = null; drawScene(); }
@@ -956,56 +886,22 @@
     img.onerror = function () {
       if (liveLoading !== img) return;
       if (h && (back || 0) < 3) { showLive(cam, (back || 0) + 1); return; }   // that satellite frame isn't up yet
-      if (cam.cam && (state.scene || "rotate") === "rotate" && (back || 0) < 3) {   // camera down: try another
-        var other = randomCam();
-        if (other) { liveItem = other; sceneShown = "live:" + other.id; showLive(other, (back || 0) + 1); return; }
-      }
-      showPixel(Math.floor(Date.now() / 600000) % SCENES.length, "live view needs internet");
+      sceneMsg("Live view needs internet");
       sceneLoadedAt = Date.now();
     };
     img.src = url;
   }
   function drawScene() {
     if (!on("scene")) return;
-    var sc = pickScene(), key = sc.live ? "live:" + sc.live.id : "pixel:" + sc.pixel;
+    var sc = pickScene(), key = "live:" + sc.live.id;
     // Live pictures refresh every 2 minutes; otherwise only redraw when the choice changes.
-    if (key === sceneShown && !(sc.live && !sc.live.stream && Date.now() - sceneLoadedAt > 120000)) return;
+    if (key === sceneShown && !(!sc.live.stream && Date.now() - sceneLoadedAt > 120000)) return;
     sceneShown = key;
-    if (sc.live) showLive(sc.live); else { liveLoading = null; showPixel(sc.pixel); }
+    showLive(sc.live);
   }
-  function tvSwitch(dir) {
-    var n = /^tv:\d+$/.test(state.scene) ? +state.scene.slice(3) : 0;
-    state.scene = tvObj(n + dir).id; saveSettings(); sceneShown = null; drawScene();
-  }
-  var scX = null, scY = 0, scSwiped = false;
-  $("wScene").addEventListener("touchstart", function (e) { var t = e.touches[0]; scX = t.clientX; scY = t.clientY; scSwiped = false; });
-  $("wScene").addEventListener("touchend", function (e) {
-    if (scX === null) return;
-    var t = e.changedTouches[0], dx = t.clientX - scX, dy = t.clientY - scY;
-    scX = null;
-    if (/^tv:/.test(state.scene || "") && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) { scSwiped = true; tvSwitch(dx < 0 ? 1 : -1); }
-  });
-  $("wScene").addEventListener("click", function () {   // tap for the next view
-    var pick = state.scene || "rotate", list, i, cur = sceneShown;
-    if (scSwiped) { scSwiped = false; return; }
-    if (/^tv:/.test(pick)) {   // TV: tap toggles the sound (iOS only allows sound after a tap)
-      var v = $("sceneVid");
-      tvSound = !tvSound; v.muted = !tvSound;
-      if (tvSound && radioWant) radioStop();   // one sound at a time
-      if (v.paused) { try { v.play(); } catch (e) {} }
-      tvLabel(tvObj(+pick.slice(3)));
-      return;
-    }
-    if (pick === "rotate" || pick === "video") {
-      liveItem = (pick === "video" && randomStream(true)) || nextLive(); liveSlot = Math.floor(Date.now() / 600000);   // tap: another random view
-      sceneShown = null; drawScene(); return;
-    } else if (/^live:/.test(cur)) {
-      sceneManual = { live: LIVE[0].id === cur.slice(5) ? LIVE[1] : LIVE[0] };
-    } else {
-      sceneManual = { pixel: ((+String(cur).split(":")[1] || 0) + 1) % SCENES.length };
-    }
-    sceneManualUntil = Date.now() + 30 * 60000;
-    drawScene();
+  $("wScene").addEventListener("click", function () {   // tap: another camera (video), or a fresh picture (Earth)
+    if (state.scene !== "earth-asia") { liveItem = randomStream(true) || LIVE[0]; liveSlot = Math.floor(Date.now() / 600000); }
+    sceneShown = null; drawScene();
   });
 
 
@@ -1283,7 +1179,6 @@
     var st = radio.list[radio.i];
     if (!st) return;
     radioWant = true; store("radioLast", st[6]);
-    if (typeof tvSound !== "undefined" && tvSound) { tvSound = false; $("sceneVid").muted = true; }   // one sound at a time
     var token = ++radioBusy;
     radioAudio.src = st[1];
     try { var pr = radioAudio.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
@@ -1359,12 +1254,8 @@
     ["America/Los_Angeles", "PST", "Pacific Time (US)"], ["Europe/London", "GMT", "London"],
     ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
     ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
-  var SCENE_NAMES = [["rotate", "Live: video + " + (window.CAMS ? CAMS.length : 0) + " webcams + Earth (new every 10 min)"],
-    ["video", "Live video only (" + (window.STREAMS ? STREAMS.length : 0) + " cameras: California, Norway, Delaware)"]];
-  for (var li = 0; li < LIVE.length; li++) SCENE_NAMES.push([LIVE[li].id, "Live · " + LIVE[li].name]);
-  for (var ti = 0; ti < TV.length; ti++) SCENE_NAMES.push(["tv:" + ti, "Live TV · " + TV[ti][0]]);
-  SCENE_NAMES.push(["pixel", "Pixel art (change every 10 min)"], ["aquarium", "Pixel art · Aquarium"], ["fireplace", "Pixel art · Fireplace"],
-    ["rain", "Pixel art · Rainy window"], ["city", "Pixel art · Night city"]);
+  var SCENE_NAMES = [["video", "Live video (" + (window.STREAMS ? STREAMS.length : 0) + " cameras: California, Norway, Delaware)"],
+    ["earth-asia", "Live · Earth over Asia"]];
   function hourName(h) { return (h % 12 || 12) + " " + (h < 12 ? "AM" : "PM"); }
   function fillSelect(id, items, value) {
     var html = "";
@@ -1420,7 +1311,7 @@
       changed();
     }
   });
-  $("setScene").addEventListener("change", function () { state.scene = this.value; sceneManual = null; changed(); });
+  $("setScene").addEventListener("change", function () { state.scene = this.value; changed(); });
   $("setRadio").addEventListener("change", function () { state.radio_list = this.value; saveSettings(); radioLoad(true); });
   $("setNight").addEventListener("click", function () { state.night_enabled = state.night_enabled === false; changed(); });
   $("nightFrom").addEventListener("change", function () { state.night_start = +this.value; changed(); });
