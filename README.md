@@ -4,7 +4,7 @@ A single-page dashboard for an old iPad (iOS 12 Safari, ES5 only). No server and
 
 - Clock, weather (Open-Meteo, no API key), an Earth card (NASA films from the space station, or NASA EPIC photos played as a spinning globe), a top-right card
   (Hacker News top stories, road-camera video, or Earth over Asia from the Himawari-9 satellite),
-  focus timer and a count-up timer, radio, to-do list and a time-zone strip.
+  focus timer, a Light button (the whole screen as a lamp, with colours and brightness), radio, to-do list and a time-zone strip.
 - A Wi-Fi button above ⚙ turns all internet use off (the cards keep their last picture).
 - Settings (⚙ bottom-right) are saved on the iPad.
 - Works offline: the page uses an AppCache manifest (`offline.appcache`), the offline cache

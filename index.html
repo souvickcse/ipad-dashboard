@@ -207,7 +207,33 @@
     background-image: radial-gradient(circle at 50% 50%, rgba(79,156,249,.14), transparent 65%);
     -ms-touch-action: manipulation; touch-action: manipulation; }
   .timer-card.brk { background-image: radial-gradient(circle at 50% 50%, rgba(72,214,160,.14), transparent 65%); }
-  .timer-card.t2 { background-image: radial-gradient(circle at 50% 50%, rgba(255,146,84,.13), transparent 65%); }
+  /* light button (where the count-up timer was): opens a full-screen light */
+  .light-card { display: flex; align-items: center; justify-content: center; flex-direction: column; padding: 6px; min-width: 0;
+    overflow: hidden; cursor: pointer; -ms-touch-action: manipulation; touch-action: manipulation;
+    background-image: radial-gradient(circle at 50% 45%, rgba(255,220,150,.14), transparent 65%); }
+  .bulb { width: 62px; height: 62px; border-radius: 31px; display: flex; align-items: center; justify-content: center;
+    background: #fff; box-shadow: 0 0 22px rgba(255,255,255,.45); color: #3a3a3a; }
+  .bulb svg { width: 28px; height: 28px; }
+  .light-card:active .bulb { -webkit-transform: scale(.94); transform: scale(.94); }
+  .light-lbl { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: #ffd58a; margin-top: 8px; }
+  /* the light itself: the whole screen in one colour; tap to show the controls */
+  #light { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60; background: #fff; }
+  #light.on { display: block; }
+  #lightUi { position: absolute; left: 50%; bottom: 28px; width: 560px; max-width: 92%; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    background: rgba(16,19,25,.88); border-radius: 22px; padding: 14px 18px 16px; color: #e8ecf1;
+    -webkit-transition: opacity .4s; transition: opacity .4s; }
+  #lightUi.gone { opacity: 0; pointer-events: none; }
+  .lu-row { display: flex; align-items: center; justify-content: space-between; }
+  .lu-row + .lu-row { margin-top: 14px; }
+  .lu-sw { width: 36px; height: 36px; border-radius: 18px; border: 2px solid rgba(255,255,255,.15); flex: none; }
+  .lu-sw.sel { border-color: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.35); }
+  .lu-ico { font-size: 13px; color: #8a96a8; flex: none; width: 22px; text-align: center; }
+  #lightLvl { -webkit-appearance: none; flex: 1; margin: 0 10px; height: 34px; background: transparent; }
+  #lightLvl::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: -webkit-linear-gradient(left, #333, #fff); }
+  #lightLvl::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 14px; background: #fff;
+    margin-top: -11px; box-shadow: 0 1px 6px rgba(0,0,0,.5); }
+  .lu-pct { width: 44px; text-align: right; font-size: 14px; color: #b9c3d0; flex: none; }
+  .lu-done { margin-left: 14px; padding: 8px 16px; border-radius: 16px; background: #2a3240; font-size: 14px; flex: none; }
   .ring { position: relative; width: 90px; height: 90px; flex: none; cursor: pointer; }
   .ring svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
     -webkit-transform: rotate(-90deg); transform: rotate(-90deg); }
@@ -215,11 +241,9 @@
     justify-content: center; flex-direction: column; }
   .t-mode { font-size: 9px; font-weight: 700; letter-spacing: .2em; color: #7fb6ff; }
   .brk .t-mode { color: #6fe0b4; }
-  .t2 .t-mode { color: #ffb37f; }
   .t-time { font-size: 22px; font-weight: 200; line-height: 1.1; letter-spacing: -.5px;
     background: -webkit-linear-gradient(left, #ffffff, #b9d3ff 60%, #d6b8ff);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .t2 .t-time { background-image: -webkit-linear-gradient(left, #ffffff, #ffd9b8 60%, #ffb8c9); }
   .paused .t-time { opacity: .5; }
   .running .ring { -webkit-animation: breathe 3s ease-in-out infinite; animation: breathe 3s ease-in-out infinite; }
   @-webkit-keyframes breathe { 50% { -webkit-transform: scale(1.03); } }
@@ -492,7 +516,6 @@
       <svg width="0" height="0" style="position:absolute"><defs>
         <linearGradient id="gFocus" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f9cf9"/><stop offset="1" stop-color="#b26bff"/></linearGradient>
         <linearGradient id="gBreak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#48d6a0"/><stop offset="1" stop-color="#4fb8f9"/></linearGradient>
-        <linearGradient id="gTimer" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FDB833"/><stop offset="1" stop-color="#FF6B8B"/></linearGradient>
       </defs></svg>
       <div class="card timer-card" id="wTimer">
       <div class="ring">
@@ -504,21 +527,21 @@
         <div class="ring-text"><div class="t-mode">FOCUS</div><div class="t-time">25:00</div></div>
       </div>
       </div>
-      <div class="card timer-card t2" id="wTimer2">
-      <div class="ring">
-        <svg viewBox="0 0 120 120">
-          <circle cx="60" cy="60" r="52" fill="none" stroke="#232a36" stroke-width="8"/>
-          <circle class="ring-fg" cx="60" cy="60" r="52" fill="none" stroke="url(#gTimer)" stroke-width="8"
-                  stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0"/>
-        </svg>
-        <div class="ring-text"><div class="t-mode">TIMER</div><div class="t-time">0:00</div></div>
-      </div>
+      <div class="card light-card" id="wLight">
+        <div class="bulb" id="lightBulb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></div>
+        <div class="light-lbl">LIGHT</div>
       </div>
     </div>
   </div>
 </div>
 
 <div id="night"><div id="nightTime"></div><div>Tap to wake</div></div>
+<div id="light"><div id="lightUi">
+  <div class="lu-row" id="lightSw"></div>
+  <div class="lu-row"><span class="lu-ico">☾</span><input type="range" id="lightLvl" min="5" max="100" step="1" value="100"><span class="lu-ico">☀</span>
+    <span class="lu-pct" id="lightPct">100%</span><div class="lu-done" id="lightDone">Done</div></div>
+</div></div>
 <div id="gear">⚙</div>
 <div id="netBtn" title="Internet on/off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
   <path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.3a9.5 9.5 0 0 1 13 0M8.6 15.6a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/>
@@ -570,7 +593,7 @@
   var $ = function (id) { return document.getElementById(id); };
   /* Settings live on this iPad (localStorage); there's no server. */
   var DEFAULTS = {
-    widgets: { clock: true, weather: true, earth: true, scene: true, timer: true, timer2: true, radio: true, todos: false, world: true },
+    widgets: { clock: true, weather: true, earth: true, scene: true, timer: true, light: true, radio: true, todos: false, world: true },
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3, radio_list: "in", earth_mode: "films",
@@ -601,6 +624,7 @@
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
     delete out.widgets.quote;                                 // the quote card was removed
+    if (out.widgets.hasOwnProperty("timer2")) { out.widgets.light = out.widgets.timer2; delete out.widgets.timer2; }   // the count-up timer became the light button
     return out;
   }
   var state;
@@ -706,7 +730,7 @@
     $("hMin").setAttribute("transform", "rotate(" + (mi * 6 + se * 0.1) + " 50 50)");
     $("hSec").setAttribute("transform", "rotate(" + (se * 6) + " 50 50)");
     $("nightTime").textContent = h12 + ":" + pad(d.getMinutes());
-    var dim = state.night_enabled !== false && isNight(h) && Date.now() > wakeUntil && !$("settings").className;
+    var dim = state.night_enabled !== false && isNight(h) && Date.now() > wakeUntil && !$("settings").className && !lightOn;
     $("night").className = dim ? "on" : "";
     timerTick();
     if (d.getSeconds() === 0 || !sunDrawnFor) drawSun();
@@ -1358,42 +1382,47 @@
     },
     swipe: function (T) { T.mode = T.mode === "focus" ? "brk" : "focus"; }
   });
-  // Timer: counts up from 0:00. Tap = start / pause, double-tap = back to 0. The ring fills once a minute.
-  var plainT = (function () {
-    var card = $("wTimer2"), S = store("stopwatch") || { startAt: null, acc: 0 };
-    function save() { store("stopwatch", S); }
-    function elapsed() { return S.acc + (S.startAt ? Date.now() - S.startAt : 0); }
-    function tick() {
-      var e = elapsed(), secs = Math.floor(e / 1000);
-      card.querySelector(".t-time").textContent = (secs >= 3600 ? Math.floor(secs / 3600) + ":" + pad(Math.floor(secs / 60) % 60) : Math.floor(secs / 60)) + ":" + pad(secs % 60);
-      card.querySelector(".t-mode").textContent = "TIMER";
-      card.querySelector(".ring-fg").setAttribute("stroke-dashoffset", (326.7 * (1 - (e % 60000) / 60000)).toFixed(1));
-      var cls = card.className.replace(/\s*\b(running|paused)\b/g, "");
-      card.className = cls + (S.startAt ? " running" : (e > 0 ? " paused" : ""));
-    }
-    function toggle() {
-      if (S.startAt) { S.acc = elapsed(); S.startAt = null; } else { S.startAt = Date.now(); }
-      save(); tick();
-    }
-    function reset() { S.startAt = null; S.acc = 0; save(); tick(); }
-    function size() {
-      var sz = Math.max(60, Math.min(card.clientWidth - 12, card.clientHeight - 12));
-      var r = card.querySelector(".ring"); r.style.width = r.style.height = sz + "px";
-      card.querySelector(".t-time").style.fontSize = Math.round(sz * 0.24) + "px";
-      card.querySelector(".t-mode").style.fontSize = Math.max(8, Math.round(sz * 0.085)) + "px";
-    }
-    var tapT = null, lastTap = 0;
-    card.addEventListener("click", function () {
-      var now = Date.now();
-      if (now - lastTap < 320) { clearTimeout(tapT); lastTap = 0; reset(); return; }   // second tap: back to 0
-      lastTap = now;
-      tapT = setTimeout(toggle, 320);
-    });
-    card.addEventListener("dblclick", function (e) { e.preventDefault(); });
-    return { tick: tick, size: size };
-  })();
-  function timerTick() { focusT.tick(); plainT.tick(); }
-  function sizeTimer() { focusT.size(); plainT.size(); }
+  /* Light: the whole screen in one colour, so the iPad works as a lamp. Tap the screen for colour and brightness. */
+  var LIGHT_COLORS = [["White", [255, 255, 255]], ["Daylight", [235, 243, 255]], ["Warm", [255, 222, 176]], ["Candle", [255, 172, 92]],
+    ["Amber", [255, 128, 30]], ["Red", [255, 36, 36]], ["Pink", [255, 90, 165]], ["Purple", [150, 90, 255]],
+    ["Blue", [60, 120, 255]], ["Cyan", [40, 220, 255]], ["Green", [40, 255, 130]]];
+  var lightS = store("light") || { c: 0, lvl: 100 }, lightOn = false, lightHideT = null;
+  function lightRgb() {
+    var c = (LIGHT_COLORS[lightS.c] || LIGHT_COLORS[0])[1], k = lightS.lvl / 100;
+    return "rgb(" + Math.round(c[0] * k) + "," + Math.round(c[1] * k) + "," + Math.round(c[2] * k) + ")";
+  }
+  function lightDraw() {
+    $("light").style.background = lightRgb();
+    var full = LIGHT_COLORS[lightS.c][1];
+    $("lightBulb").style.background = "rgb(" + full.join(",") + ")";
+    $("lightBulb").style.boxShadow = "0 0 22px rgba(" + full.join(",") + ",.5)";
+    var html = "";
+    for (var i = 0; i < LIGHT_COLORS.length; i++)
+      html += '<div class="lu-sw' + (i === lightS.c ? " sel" : "") + '" data-i="' + i + '" style="background:rgb(' + LIGHT_COLORS[i][1].join(",") + ')"></div>';
+    $("lightSw").innerHTML = html;
+    $("lightLvl").value = lightS.lvl; $("lightPct").textContent = lightS.lvl + "%";
+  }
+  function lightUi(show) {   // controls fade out after 5 s; a tap brings them back
+    clearTimeout(lightHideT);
+    $("lightUi").className = show ? "" : "gone";
+    if (show) lightHideT = setTimeout(function () { $("lightUi").className = "gone"; }, 5000);
+  }
+  function lightOpen() { lightOn = true; lightDraw(); $("light").className = "on"; $("night").className = ""; lightUi(true); }
+  function lightClose() { lightOn = false; $("light").className = ""; clearTimeout(lightHideT); }
+  $("wLight").addEventListener("click", lightOpen);
+  $("light").addEventListener("click", function (e) { if (e.target === this) lightUi($("lightUi").className === "gone"); });
+  $("lightUi").addEventListener("click", function (e) {
+    lightUi(true);
+    var i = e.target.getAttribute("data-i");
+    if (i !== null) { lightS.c = +i; store("light", lightS); lightDraw(); }
+  });
+  function lightLevel() { lightS.lvl = +$("lightLvl").value; store("light", lightS); $("light").style.background = lightRgb(); $("lightPct").textContent = lightS.lvl + "%"; lightUi(true); }
+  $("lightLvl").addEventListener("input", lightLevel);
+  $("lightLvl").addEventListener("change", lightLevel);
+  $("lightDone").addEventListener("click", function (e) { e.stopPropagation(); lightClose(); });
+  lightDraw();
+  function timerTick() { focusT.tick(); }
+  function sizeTimer() { focusT.size(); }
   window.addEventListener("resize", sizeTimer);
   window.timerSwitch = function () { focusT.swipe(1); };   // for testing
 
@@ -1660,10 +1689,10 @@
   }
   function applyWidgets() {
     show("wClock", on("clock")); show("wWeather", on("weather")); show("wEarth", on("earth"));
-    show("wScene", on("scene")); show("wTimer", on("timer")); show("wTimer2", on("timer2"));
+    show("wScene", on("scene")); show("wTimer", on("timer")); show("wLight", on("light"));
     show("wTodos", on("todos")); show("wWorld", on("world"));
-    var timers = on("timer") || on("timer2");
-    $("wTimers").className = "timers" + (on("timer") && on("timer2") ? "" : " one") + (timers ? "" : " hide");
+    var timers = on("timer") || on("light");
+    $("wTimers").className = "timers" + (on("timer") && on("light") ? "" : " one") + (timers ? "" : " hide");
     show("wRadio", on("radio"));
     var ec = $("wEarth");                     // Earth video: two columns with the radio beside it, the full row without
     ec.className = ec.className.replace(/\s*\b(wide|full)\b/g, "") + (on("radio") ? " wide" : " full");
@@ -1686,7 +1715,7 @@
 
   /* ---------- settings panel ---------- */
   var WIDGET_NAMES = [["clock", "Clock"], ["weather", "Weather"], ["earth", "Earth video"], ["scene", "Live view / scene"],
-    ["timer", "Focus timer"], ["timer2", "Timer"], ["radio", "Radio"], ["todos", "To-do list"], ["world", "Time-zone strip"]];
+    ["timer", "Focus timer"], ["light", "Light button"], ["radio", "Radio"], ["todos", "To-do list"], ["world", "Time-zone strip"]];
   var ZONE_CHOICES = [
     ["Asia/Kolkata", "IST", "India Standard Time"], ["America/New_York", "EST", "Eastern Time (US)"],
     ["America/Chicago", "CST", "Central Time (US)"], ["America/Denver", "MST", "Mountain Time (US)"],
