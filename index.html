@@ -178,6 +178,27 @@
   .earth-card.films video { display: block; }
   .earth-card.films canvas { display: none; }
   .earth-card .scene-name { z-index: 2; }
+  /* Hacker News card (in the live video spot): top stories, moving up one at a time; tap opens the story in Safari */
+  .news { display: none; position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 3; border-radius: 14px;
+    background: #171c24; background-image: radial-gradient(circle at 100% 0%, rgba(255,140,60,.16), transparent 60%);
+    padding: 10px 14px 0; flex-direction: column; }
+  .scene-card.news-mode .news { display: flex; }
+  .scene-card.news-mode .scene-name, .scene-card.news-mode .tap-start { display: none; }
+  .news-head { display: flex; align-items: center; flex: none; }
+  .news-label { font-size: 12px; font-weight: 700; letter-spacing: .22em; color: #ff9a52; flex: none; }
+  .news-upd { flex: 1; text-align: right; font-size: 11px; color: #5d6878; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: 8px; }
+  .news-list { flex: 1; min-height: 0; position: relative; overflow: hidden; margin-top: 4px;
+    -webkit-mask-image: -webkit-linear-gradient(top, #000 82%, transparent); }
+  .news-track { -webkit-transition: -webkit-transform .7s ease; transition: transform .7s ease; }
+  .news-item { display: flex; padding: 8px 0; border-bottom: 1px solid #222935; text-decoration: none; color: inherit;
+    -webkit-tap-highlight-color: rgba(255,255,255,.08); }
+  .news-n { flex: none; width: 24px; font-size: 13px; color: #5d6878; padding-top: 1px; }
+  .news-body { flex: 1; min-width: 0; }
+  .news-t { font-size: 15px; line-height: 1.3; color: #e8ecf1; overflow: hidden; max-height: 39px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .news-m { font-size: 11px; color: #8a96a8; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .news-m b { color: #ff9a52; font-weight: 600; }
+  .news-msg { position: absolute; top: 45%; left: 0; right: 0; text-align: center; font-size: 13px; color: #8a96a8; }
 
   /* timers (bottom row): tap the ring to start / pause */
   .timers { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-gap: 10px; min-width: 0; }
@@ -395,6 +416,10 @@
       <video id="sceneVid" muted playsinline webkit-playsinline preload="none"></video>
       <div class="tap-start">▶ Tap to start video</div>
       <div class="scene-name" id="sceneName"></div>
+      <div class="news" id="news">
+        <div class="news-head"><div class="news-label">HACKER NEWS</div><div class="news-upd" id="newsUpd"></div></div>
+        <div class="news-list" id="newsList"><div class="news-track" id="newsTrack"></div><div class="news-msg" id="newsMsg">Loading stories…</div></div>
+      </div>
     </div>
     <div class="card scene-card earth-card wide" id="wEarth">
       <div id="earthMsg">Loading Earth…</div>
@@ -526,7 +551,7 @@
     city: { name: "Kolkata", lat: 22.56263, lon: 88.36304 },
     world_zones: [{ tz: "Asia/Kolkata", label: "IST", desc: "India Standard Time" }, { tz: "America/New_York", label: "EST", desc: "Eastern Time (US)" }],
     strip_start: 17, strip_end: 3, radio_list: "in", earth_mode: "films",
-    scene: "video",
+    scene: "news", news_offered: true,
     night_enabled: true, night_start: 23, night_end: 7
   };
   function loadSettings() {
@@ -547,7 +572,9 @@
       if (!s.widgets.hasOwnProperty("earth")) s.widgets.earth = s.widgets.street;
       delete s.widgets.street;
     }
-    if (s.scene && s.scene !== "video" && s.scene !== "earth-asia") s.scene = "video";   // only these two scenes remain
+    if (s.scene && s.scene !== "video" && s.scene !== "earth-asia" && s.scene !== "news") s.scene = "video";
+    if (s.scene && !s.news_offered) s.scene = "news";          // Hacker News took the live video spot (switch back in settings)
+    s.news_offered = true;
     for (k in DEFAULTS) out[k] = s.hasOwnProperty(k) ? s[k] : JSON.parse(JSON.stringify(DEFAULTS[k]));
     for (k in DEFAULTS.widgets) if (!out.widgets.hasOwnProperty(k)) out.widgets[k] = DEFAULTS.widgets[k];
     delete out.widgets.quote;                                 // the quote card was removed
@@ -1126,6 +1153,8 @@
   }
   function drawScene() {
     if (!on("scene")) return;
+    if (state.scene === "news") { showNews(); return; }
+    hideNews();
     if (netOff) {
       if (sceneShown !== "off") {
         var kept = freeze($("sceneVid"));
@@ -1142,10 +1171,100 @@
     showLive(sc.live);
   }
   $("wScene").addEventListener("click", function () {   // tap: another camera (video), or a fresh picture (Earth)
-    if (justUnlocked()) return;
+    if (justUnlocked() || state.scene === "news") return;
     if (state.scene !== "earth-asia") { liveItem = randomStream(true) || LIVE[0]; liveSlot = Math.floor(Date.now() / 600000); }
     sceneShown = null; drawScene();
   });
+
+  /* ---------- Hacker News: the front page from HN's public search API (free, no account, allowed from any site) ---------- */
+  var hn = store("hnCache") || { at: 0, items: [] }, hnIdx = 0, hnHoldUntil = 0, hnLoading = false;
+  function hnAge(t) {
+    var m = Math.max(1, Math.round((Date.now() / 1000 - t) / 60));
+    return m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d";
+  }
+  function hnDraw() {
+    var html = "", it, host;
+    for (var i = 0; i < hn.items.length; i++) {
+      it = hn.items[i];
+      host = (it.url.match(/^https?:\/\/(?:www\.)?([^\/]+)/) || ["", "news.ycombinator.com"])[1];
+      html += '<a class="news-item" target="_blank" rel="noopener" href="' + esc(it.url) + '"><div class="news-n">' + (i + 1) + '</div><div class="news-body">' +
+        '<div class="news-t">' + esc(it.title) + '</div><div class="news-m"><b>▲ ' + it.points + '</b> · ' + it.comments + ' comments · ' +
+        esc(host) + ' · ' + hnAge(it.t) + '</div></div></a>';
+    }
+    $("newsTrack").innerHTML = html;
+    $("newsMsg").style.display = hn.items.length ? "none" : "block";
+    if (!hn.items.length) $("newsMsg").textContent = netOff ? "Internet is off" : "Loading stories…";
+    hnUpd(); hnIdx = 0; hnMove();
+  }
+  function hnUpd() {
+    $("newsUpd").textContent = hn.at ? "updated " + hnAge(hn.at / 1000) + " ago" + (netOff ? " · internet off" : "") : "";
+  }
+  function hnLoad() {
+    if (hnLoading || netOff) return;
+    hnLoading = true;
+    getJSON("https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=30", function (d) {
+      hnLoading = false;
+      if (!d || !d.hits || !d.hits.length) {
+        if (!hn.items.length) { $("newsMsg").textContent = "Stories need internet"; $("newsMsg").style.display = "block"; }
+        hn.at = hn.at || 0; hn.retry = Date.now(); return;
+      }
+      var items = [];
+      for (var i = 0; i < d.hits.length; i++) {
+        var h = d.hits[i];
+        if (!h.title) continue;
+        items.push({ title: h.title, url: h.url || "https://news.ycombinator.com/item?id=" + h.objectID, points: h.points || 0,
+                     comments: h.num_comments || 0, t: h.created_at_i || Date.now() / 1000 });
+      }
+      items.sort(function (a, b) { return b.points - a.points; });
+      hn = { at: Date.now(), items: items }; store("hnCache", hn);
+      hnDraw();
+    });
+  }
+  function hnMax() {   // the last story that can be at the top with the list still full
+    var rows = $("newsTrack").children, h = $("newsList").offsetHeight, total = $("newsTrack").offsetHeight;
+    for (var i = 0; i < rows.length; i++) if (total - rows[i].offsetTop < h) return Math.max(0, i - 1);
+    return Math.max(0, rows.length - 1);
+  }
+  function hnMove() {
+    var rows = $("newsTrack").children, y = rows[hnIdx] ? rows[hnIdx].offsetTop : 0;
+    $("newsTrack").style.webkitTransform = $("newsTrack").style.transform = "translateY(" + (-y) + "px)";
+  }
+  function hnStep(n) {
+    if (!hn.items.length) return;
+    var max = hnMax();
+    hnIdx += n;
+    if (hnIdx > max) hnIdx = n > 1 && hnIdx - n < max ? max : 0;   // a swipe stops at the end; the slow scroll starts over
+    if (hnIdx < 0) hnIdx = 0;
+    hnMove();
+  }
+  function showNews() {
+    if (sceneShown !== "news") {
+      stopVideo(); liveLoading = null; $("sceneImg").removeAttribute("src"); unfreeze($("wScene"));
+      var c = $("wScene"); c.className = c.className.replace(/\s*\bnews-mode\b/g, "") + " news-mode";
+      sceneShown = "news"; hnDraw();
+    }
+    hnUpd();
+    if (!netOff && Date.now() - hn.at > 15 * 60000 && !(hn.retry && Date.now() - hn.retry < 5 * 60000)) hnLoad();   // fresh every 15 min
+  }
+  function hideNews() {
+    var c = $("wScene");
+    if (/\bnews-mode\b/.test(c.className)) { c.className = c.className.replace(/\s*\bnews-mode\b/g, ""); if (sceneShown === "news") sceneShown = null; }
+  }
+  setInterval(function () {   // move up one story every 7 s (not while dimmed, or for 30 s after a swipe)
+    if (state.scene !== "news" || !on("scene") || $("night").className || Date.now() < hnHoldUntil) return;
+    hnStep(1);
+  }, 7000);
+  (function () {   // swipe up / down: three stories at a time
+    var sy = null, sx = 0;
+    $("news").addEventListener("touchstart", function (e) { sy = e.touches[0].clientY; sx = e.touches[0].clientX; });
+    $("news").addEventListener("touchmove", function (e) { if (sy !== null) e.preventDefault(); });
+    $("news").addEventListener("touchend", function (e) {
+      if (sy === null) return;
+      var dy = e.changedTouches[0].clientY - sy, dx = e.changedTouches[0].clientX - sx; sy = null;
+      if (Math.abs(dy) > 25 && Math.abs(dy) > Math.abs(dx)) { hnHoldUntil = Date.now() + 30000; hnStep(dy < 0 ? 3 : -3); }
+    });
+  })();
+  window.addEventListener("resize", function () { if (state.scene === "news") hnMove(); });
 
 
   /* ---------- timers (kept in localStorage, so page reloads don't reset them) ----------
@@ -1549,7 +1668,7 @@
     ["America/Los_Angeles", "PST", "Pacific Time (US)"], ["Europe/London", "GMT", "London"],
     ["Europe/Berlin", "CET", "Central Europe"], ["Asia/Dubai", "GST", "Dubai"], ["Asia/Singapore", "SGT", "Singapore"],
     ["Asia/Tokyo", "JST", "Tokyo"], ["Australia/Sydney", "AEST", "Sydney"], ["UTC", "UTC", "Coordinated Universal Time"]];
-  var SCENE_NAMES = [["video", "Live video (" + (window.STREAMS ? STREAMS.length : 0) + " cameras: California, Norway, Delaware)"],
+  var SCENE_NAMES = [["news", "Hacker News: top stories"], ["video", "Live video (" + (window.STREAMS ? STREAMS.length : 0) + " cameras: California, Norway, Delaware)"],
     ["earth-asia", "Live · Earth over Asia"]];
   function hourName(h) { return (h % 12 || 12) + " " + (h < 12 ? "AM" : "PM"); }
   function fillSelect(id, items, value) {
